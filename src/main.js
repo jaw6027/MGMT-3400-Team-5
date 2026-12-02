@@ -1,7 +1,7 @@
 import './style.css';
 import './fitting.css';
 import { initializeFitting } from './fitting.js';
-import { initializeCatalog, catalogRequestSummary } from './catalog.js';
+import { initializeCatalog, catalogRequestSummary, downloadCatalogRequest } from './catalog.js';
 import teePhoto from './assets/tee.png';
 import trousersPhoto from './assets/trousers.png';
 import shirtPhoto from './assets/shirt.png';
@@ -57,17 +57,35 @@ function requestSummary(request) {
   return `<div class="summary"><strong>${escape(request.customer.name)}</strong> · ${escape(request.customer.email)}<br>Terracotta midi skirt · ${escape(request.change)}<br>${escape(request.notes || 'No additional notes.')}<br><br>Price & timing: to be confirmed at a fitting.<br>Measurements are managed with permission in Customer fitting, not copied into this request.<br>Preview: prepared AI illustration, not a fit guarantee.</div>`;
 }
 function reviewRequest(request, {edit, saved} = {}) {
-  $('#request-content').innerHTML = `<p class="eyebrow">LET’S TALK ABOUT YOUR FIT</p><h2>Review your fitting request.</h2><p class="muted">This is a presentation example. Saving it does not contact the studio or book an appointment.</p>${requestSummary(request)}${edit ? '<button class="secondary" id="edit-request">Edit my idea</button>' : ''}<button class="primary" id="confirm-request">Save demo request <span>↗</span></button>`;
+  const isCatalog = request.kind === 'catalog';
+  const dialog = $('#request-dialog');
+  const heading = isCatalog ? 'Review your service request' : 'Review your fitting request.';
+  $('#request-content').innerHTML = `<p class="eyebrow">LET’S TALK ABOUT YOUR FIT</p><h2 id="request-heading" tabindex="-1">${heading}</h2><p class="muted">This is a presentation example. Saving it does not contact the studio or book an appointment.</p>${requestSummary(request)}${edit ? '<button class="secondary" id="edit-request">Edit my idea</button>' : ''}<button class="primary" id="confirm-request">Save demo request <span>↗</span></button><p id="request-save-error" role="alert" class="fit-error"></p>`;
   if (edit) $('#edit-request').addEventListener('click',()=>{$('#request-dialog').close();edit();});
   $('#confirm-request').addEventListener('click', () => {
-    const next = [request,...requests]; if (!save('cnd-requests', next)) return; requests = next; updateCount();
+    const next = [request,...requests];
+    if (!save('cnd-requests', next)) {
+      $('#request-save-error').textContent = 'Your request could not be saved. Your details are still here. Try again or return to edit.';
+      return;
+    }
+    requests = next;
+    updateCount();
     if (saved) saved();
-    $('#request-content').innerHTML = '<div class="success-mark">✓</div><p class="eyebrow">A POSSIBILITY, SAVED</p><h2>Your idea has a starting point.</h2><p class="muted">Your sample request is saved in this browser. You can now schedule a sample fitting for this request. No appointment has been booked and nothing has been sent to the studio.</p><button class="primary" id="see-requests">View my requests <span>→</span></button><button type="button" class="secondary" id="fit-book-saved">Schedule a fitting for this request</button>';
+    const download = isCatalog ? `<p class="field-note">Download a text copy to share yourself. It omits your profile contact details and the fit and measurements field. Review any details you typed before sharing.</p><button type="button" class="secondary" data-download-catalog-request="${escape(request.id)}">Download request summary</button>` : '';
+    $('#request-content').innerHTML = `<div class="success-mark">✓</div><h2 id="request-heading" tabindex="-1">Demo request saved</h2><p class="muted">Your sample request is saved in this browser. No appointment has been booked and nothing has been sent to the studio.</p>${download}<div class="fit-actions"><button class="primary" id="see-requests">View my requests <span>→</span></button><button type="button" class="secondary" id="fit-book-saved">Schedule a fitting for this request</button></div>`;
     $('#see-requests').addEventListener('click', () => { $('#request-dialog').close(); page('requests'); });
     $('#fit-book-saved').addEventListener('click', () => { $('#request-dialog').close(); fitting.openRequest(request.id,{book:true}); });
+    $('#request-heading').focus();
   });
-  $('#request-dialog').showModal();
+  dialog.showModal();
+  $('#request-heading').focus();
 }
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-download-catalog-request]');
+  if (!button) return;
+  const request = fitting.customerRequests().find(item => item.id === button.dataset.downloadCatalogRequest && item.kind === 'catalog');
+  if (request) downloadCatalogRequest(request);
+});
 $('#request-fitting').addEventListener('click', () => {
   reviewRequest({ id: crypto.randomUUID(), createdAt: new Date().toISOString(), customer:customerContact(), change: length === 'short' ? 'Shorten to knee length' : 'Keep original length; discuss options', notes:$('#notes').value.trim(),status:'Demo — awaiting fitting' });
 });

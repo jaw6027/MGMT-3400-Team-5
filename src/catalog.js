@@ -2,13 +2,39 @@ import { serviceGroups, services } from './catalog-data.js';
 
 const safe = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+const requestFields = [
+  ['Service', 'serviceName'],
+  ['Garment', 'garment'],
+  ['Your idea', 'notes'],
+  ['Condition, fabric & previous changes', 'condition'],
+  ['Details to preserve', 'preserve'],
+  ['Preferred fit & measurements', 'fit'],
+  ['Inspiration references', 'inspiration'],
+  ['Budget range', 'budget'],
+  ['Requested date', 'requestedDate'],
+  ['Leftover fabric', 'leftovers'],
+];
+const garmentReview = 'Garment review required. Feasibility, price, and timing are unconfirmed.';
+const searchWords = value => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+
 export function catalogRequestSummary(request) {
-  const fields = [
-    ['Service',request.serviceName],['Garment',request.garment],['Condition, fabric & previous changes',request.condition],
-    ['Your idea',request.notes],['Details to preserve',request.preserve],['Preferred fit & measurements',request.fit],
-    ['Inspiration references',request.inspiration],['Budget range',request.budget],['Requested date',request.requestedDate],['Leftover fabric',request.leftovers],
-  ];
-  return `<div class="summary"><strong>${safe(request.customer.name)}</strong> · ${safe(request.customer.email)}<br>${fields.map(([label,value])=>`<strong>${label}:</strong> ${safe(value || 'Not provided')}`).join('<br>')}<br><br>Garment review required. Feasibility, price, and timing are unconfirmed.<br>Saved in this browser only. Nothing is sent or booked.</div>`;
+  const fields = requestFields.filter(([, key]) => request[key]);
+  return `<div class="summary"><strong>${safe(request.customer.name)}</strong> · ${safe(request.customer.email)}<br>${fields.map(([label, key])=>`<strong>${label}:</strong> ${safe(request[key])}`).join('<br>')}<br><br>${garmentReview}</div>`;
+}
+
+export function downloadCatalogRequest(request) {
+  const fields = requestFields.filter(([, key]) => key !== 'fit' && request[key]);
+  const content = [
+    'CraftNDetail classroom demo request',
+    garmentReview,
+    ...fields.map(([label, key]) => `${label}: ${request[key]}`),
+  ].join('\n\n');
+  const url = URL.createObjectURL(new Blob([content], {type: 'text/plain;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'CraftNDetail-demo-request.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function initializeCatalog({reviewRequest, getProfile}) {
@@ -43,9 +69,14 @@ export function initializeCatalog({reviewRequest, getProfile}) {
   let category = 'all';
 
   function render() {
-    const query = search.value.trim().toLowerCase();
-    const matches = services.filter(s=>(category==='all'||s.category===category) && `${s.name} ${s.need} ${s.options} ${s.review} ${s.categoryName}`.toLowerCase().includes(query));
-    document.querySelector('#catalog-count').textContent = `${matches.length} of ${services.length} services${query ? ` matching “${search.value.trim()}”` : ''}`;
+    const query = search.value.trim();
+    const terms = searchWords(query);
+    const matches = services.filter(service => {
+      if (category !== 'all' && service.category !== category) return false;
+      const searchable = searchWords([service.name, service.need, service.options, service.review, service.categoryName].join(' ')).join(' ');
+      return terms.every(term => searchable.includes(term));
+    });
+    document.querySelector('#catalog-count').textContent = `${matches.length} of ${services.length} services${terms.length ? ` matching “${query}”` : ''}`;
     results.innerHTML = matches.length ? serviceGroups.map(g=>{
       const groupMatches = matches.filter(s=>s.category===g.id);
       return groupMatches.length ? `<section class="catalog-group" aria-labelledby="catalog-${g.id}"><div class="catalog-group-heading"><h2 id="catalog-${g.id}">${safe(g.name)}</h2><p>${safe(g.description)}</p></div><div class="catalog-grid">${groupMatches.map(s=>`<article class="panel service-card"><p class="service-need">“${safe(s.need)}”</p><h3>${safe(s.name)}</h3><p>${safe(s.options)}.</p><details><summary>What to consider</summary><p>${safe(s.review)}</p></details><button class="secondary" data-idea="${s.id}" aria-label="Describe my idea: ${safe(s.name)}">Describe my idea <span aria-hidden="true">↗</span></button></article>`).join('')}</div></section>` : '';

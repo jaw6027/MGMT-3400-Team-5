@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
 
 async function openCatalog(page) {
   await page.goto('/');
@@ -7,8 +8,12 @@ async function openCatalog(page) {
 
 test('catalog combines search and category filters with a useful empty state',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await openCatalog(page);
+  await page.goto('/#services');
   await expect(page.locator('.service-card')).toHaveCount(48);
+  await page.getByRole('button',{name:'Make it fit',exact:true}).click();
+  await page.getByLabel('Find a service or an idea').fill('Denim, hem jeans');
+  await expect(page.getByRole('heading',{name:'Pants and jeans hemming'})).toBeVisible();
+  await page.getByRole('button',{name:'Clear filters',exact:true}).click();
   await page.getByRole('button',{name:'Reimagine a thrift find',exact:true}).click();
   await expect(page.locator('.service-card')).toHaveCount(8);
   await page.getByLabel('Find a service or an idea').fill('scarf');
@@ -38,6 +43,7 @@ test('service idea can be reviewed, edited, saved and reopened with legacy reque
   await page.getByLabel('What would you like done?').fill('Tie-front top <script>window.bad=true</script>');
   await page.locator('.idea-details summary').click();
   await page.getByLabel('What should we preserve?').fill('Original collar and buttons');
+  await page.getByLabel('Preferred fit & measurements').fill('Sample chest measurement: 36 inches');
   await page.getByLabel('Budget range').fill('$40–$70');
   await page.getByLabel('Requested date').fill('2027-02-01');
   await page.getByLabel('Leftover fabric preference').selectOption('Explore a matching accessory');
@@ -48,6 +54,16 @@ test('service idea can be reviewed, edited, saved and reopened with legacy reque
   await page.getByLabel('What would you like done?').fill('Tie-front top, relaxed fit');
   await page.getByRole('button',{name:'Review my idea',exact:true}).click();
   await page.getByRole('button',{name:'Save demo request',exact:false}).click();
+  await expect(page.getByRole('heading',{name:'Demo request saved'})).toBeFocused();
+  const downloadButton=page.getByRole('button',{name:'Download request summary'});
+  const [download]=await Promise.all([page.waitForEvent('download'),downloadButton.click()]);
+  expect(download.suggestedFilename()).toBe('CraftNDetail-demo-request.txt');
+  const summary=await readFile(await download.path(),'utf8');
+  expect(summary).toContain('Service: Oversized shirt redesign');
+  expect(summary).toContain('Your idea: Tie-front top, relaxed fit');
+  expect(summary).toContain('Details to preserve: Original collar and buttons');
+  expect(summary).not.toContain('jamie@example.com');
+  expect(summary).not.toContain('36 inches');
   await page.getByRole('button',{name:'View my requests',exact:false}).click();
   await expect(page.locator('#requests-list')).toContainText('Original collar and buttons');
   await expect(page.locator('#requests-list')).toContainText('Keep this older request');
@@ -56,6 +72,9 @@ test('service idea can be reviewed, edited, saved and reopened with legacy reque
   await expect(page.locator('#requests-list .request-card')).toHaveCount(2);
   await expect(page.locator('#requests-list')).toContainText('Tie-front top, relaxed fit');
   await expect(page.locator('#requests-list')).toContainText('Explore a matching accessory');
+  await expect(downloadButton).toHaveCount(1);
+  const [savedDownload]=await Promise.all([page.waitForEvent('download'),downloadButton.click()]);
+  expect(await readFile(await savedDownload.path(),'utf8')).toBe(summary);
   await page.locator('#requests-list .request-card').first().getByRole('button',{name:'Remove demo request'}).click();
   await expect(page.locator('#requests-list')).toContainText('Keep this older request');
 });
@@ -74,6 +93,7 @@ test('custom idea validates whitespace, escapes text and reports failed storage'
   await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error('quota');};});
   await page.getByRole('button',{name:'Save demo request',exact:false}).click();
   await expect(page.locator('#toast')).toContainText('Your changes were not saved');
+  await expect(page.locator('#request-dialog').getByRole('alert')).toContainText('Your details are still here');
   await expect(page.locator('#request-count')).toHaveText('0');
   await expect(page.getByRole('button',{name:'Edit my idea',exact:true})).toBeVisible();
 });

@@ -4,13 +4,15 @@ A clickable class demonstration for a tailoring and clothing studio concept in B
 
 ## Service catalog (Priority 1 — Oshea)
 
-Open **Services** to browse 48 potential services across fit adjustments, silhouette changes, repairs, personalization, thrift transformations, and custom clothing. Search combines with category filters; each card includes options and garment-review considerations. The `#services` URL fragment opens the catalog directly.
+Open **Services** to browse 48 potential services across fit adjustments, silhouette changes, repairs, personalization, thrift transformations, and custom clothing. Search matches words in any order and combines with category filters. Each card includes options and garment-review considerations. The `#services` URL fragment opens the catalog directly.
 
 Choose **Describe my idea** on a card to preselect the service, or **Describe my own idea** for an unlisted project. Describe the garment and desired change; optional details cover condition/fabric/previous alterations, details to preserve, preferred fit/measurements, inspiration references, budget, requested date, and leftover fabric. References are stored as text, not uploaded photos or generated previews. Review, edit, then save to **My requests** under the current sample profile. Older skirt requests remain compatible. Unsaved fields remain while browsing but reset on reload; saved requests persist only in this browser. Storage failures keep the review open and report that nothing was saved.
 
-This is a classroom exploration catalog, not a promise of service availability. Every garment requires assessment; no prices or turnaround times are quoted. Requests do not contact the studio or create bookings. Use fictional customer details. The wardrobe and quote calculator remain separate workflows; catalog selections do not automatically price a job or change wardrobe records.
+After saving, choose **Download request summary** on the confirmation screen or in **My requests**. You can attach the text file to a message yourself. The file omits the sample profile contact details and the fit and measurements field. Review any free text before sharing and use fictional details for the demo.
 
-Catalog content is in `src/catalog-data.js`; browsing/intake is in `src/catalog.js`. Validate with the browser suite, build Pages, and export the standalone demo after changes. The committed ZIP download below predates this catalog; generate a fresh standalone HTML with `npm run export:demo` for an offline copy with Services.
+Every garment requires assessment for availability, price, and timing. The site saves requests in the browser and lets customers share a copy manually. It does not contact the studio, create bookings, or change wardrobe or quote records.
+
+Catalog content is in `src/catalog-data.js` and the service request flow is in `src/catalog.js`. Validate with the browser suite and regenerate the Pages site and committed demo ZIP after catalog changes.
 
 ## Open the clickable website
 

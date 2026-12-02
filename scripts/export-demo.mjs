@@ -9,7 +9,7 @@ for (const [variable, filename] of [['teePhoto','tee'],['trousersPhoto','trouser
   const base64 = (await readFile(new URL(`src/assets/${filename}.png`, root))).toString('base64');
   javascript = javascript.replace(`import ${variable} from './assets/${filename}.png';`, () => `const ${variable} = 'data:image/png;base64,${base64}';`);
 }
-javascript = javascript.replace("import { initializeCatalog, catalogRequestSummary } from './catalog.js';", '');
+javascript = javascript.replace("import { initializeCatalog, catalogRequestSummary, downloadCatalogRequest } from './catalog.js';", '');
 const catalogData = (await readFile(new URL('src/catalog-data.js', root), 'utf8')).replaceAll('export const ', 'const ');
 const catalog = (await readFile(new URL('src/catalog.js', root), 'utf8')).replace("import { serviceGroups, services } from './catalog-data.js';", '').replaceAll('export function ', 'function ');
 const fitting = (await readFile(new URL('src/fitting.js', root), 'utf8')).replace('export function initializeFitting', 'function initializeFitting');
