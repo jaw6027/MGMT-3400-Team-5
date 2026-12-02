@@ -47,18 +47,20 @@ export function initializeCatalog({reviewRequest, getProfile}) {
   </section>`);
   document.querySelector('#design-page .quick-links').insertAdjacentHTML('beforebegin','<div class="catalog-design-link"><button class="secondary" data-page="catalog">Browse all 48 services →</button></div>');
   document.body.insertAdjacentHTML('beforeend',`<dialog id="catalog-idea-dialog" aria-labelledby="catalog-idea-title"><form id="catalog-idea-form">
-    <button class="close" type="button" data-close aria-label="Close service idea">×</button><p class="eyebrow">YOUR NEXT FAVORITE PIECE</p><h2 id="catalog-idea-title">Tell us what you imagine.</h2><p class="muted">Class prototype: use fictional details. Review and save your idea in this browser; nothing is sent to the studio or booked.</p>
-    <label for="idea-service">Service to explore</label><select id="idea-service" name="serviceId"><option value="">Not sure yet / my own idea</option>${serviceGroups.map(g=>`<optgroup label="${safe(g.name)}">${services.filter(s=>s.category===g.id).map(s=>`<option value="${s.id}">${safe(s.name)}</option>`).join('')}</optgroup>`).join('')}</select><p class="field-note" id="idea-service-note"></p>
-    <label for="idea-garment">Describe your garment or starting material <span>(required)</span></label><input id="idea-garment" name="garment" maxlength="150" required placeholder="An oversized striped shirt from a thrift store"/>
-    <label for="idea-notes">What would you like done? <span>(required)</span></label><textarea id="idea-notes" name="notes" maxlength="1500" rows="4" required placeholder="I’d love a tie-front top, keeping the collar and striped pocket…"></textarea>
-    <details class="idea-details"><summary>Add garment details, inspiration & preferences</summary>
+    <button class="close" type="button" data-close aria-label="Close service idea">×</button><h2 id="catalog-idea-title">Describe your idea</h2>
+    <p id="idea-selected-service" hidden></p>
+    <p class="muted">Two quick answers are enough. Use fictional details for this demo.</p>
+    <label for="idea-garment">What piece are we working on? <span>(required)</span></label><input id="idea-garment" name="garment" maxlength="150" required autofocus placeholder="An oversized striped shirt"/>
+    <label for="idea-notes">What would you like done? <span>(required)</span></label><textarea id="idea-notes" name="notes" maxlength="1500" rows="3" required placeholder="Turn it into a tie-front top"></textarea>
+    <details class="idea-details"><summary>Add optional details</summary>
+      <label for="idea-service">Service to explore</label><select id="idea-service" name="serviceId" aria-describedby="idea-service-note"><option value="">My own idea / not sure yet</option>${serviceGroups.map(g=>`<optgroup label="${safe(g.name)}">${services.filter(s=>s.category===g.id).map(s=>`<option value="${s.id}">${safe(s.name)}</option>`).join('')}</optgroup>`).join('')}</select><p class="field-note" id="idea-service-note"></p>
       <label for="idea-condition">Condition, fabric label & previous alterations</label><textarea id="idea-condition" name="condition" maxlength="700" rows="2" placeholder="Cotton label; small tear near the hem; no known alterations"></textarea>
       <label for="idea-preserve">What should we preserve?</label><input id="idea-preserve" name="preserve" maxlength="400" placeholder="Original buttons, embroidery, pockets, or sentimental details"/>
       <label for="idea-fit">Preferred fit & measurements</label><textarea id="idea-fit" name="fit" maxlength="700" rows="2" placeholder="Relaxed fit; waist-length hem. Include units for any measurements."></textarea>
       <label for="idea-inspiration">Inspiration links or descriptions</label><textarea id="idea-inspiration" name="inspiration" maxlength="1000" rows="2" placeholder="A reference link, photo description, or the details you like"></textarea>
       <div class="form-row"><div><label for="idea-budget">Budget range <span>(optional)</span></label><input id="idea-budget" name="budget" maxlength="100" placeholder="e.g., $40–$70; flexible"/></div><div><label for="idea-date">Requested date <span>(optional)</span></label><input type="date" id="idea-date" name="requestedDate" min="2000-01-01" max="2100-12-31"/></div></div><p class="field-note">Your preferences help start the conversation; they are not a quote or promised completion date.</p>
-      <label for="idea-leftovers">Leftover fabric preference</label><select id="idea-leftovers" name="leftovers"><option>Discuss with me</option><option>Return leftover fabric to me</option><option>Explore a matching accessory</option></select>
-    </details><p class="field-note" id="idea-profile-note"></p><button class="primary" type="submit">Review my idea <span aria-hidden="true">→</span></button><p class="field-note">Draft fields stay while you browse this page. Review and save to keep a request after reloading.</p>
+      <label for="idea-leftovers">Leftover fabric preference</label><select id="idea-leftovers" name="leftovers"><option value="">No preference</option><option>Discuss with me</option><option>Return leftover fabric to me</option><option>Explore a matching accessory</option></select>
+    </details><button class="primary" type="submit">Review my idea <span aria-hidden="true">→</span></button>
   </form></dialog>`);
 
   const search = document.querySelector('#catalog-search');
@@ -66,6 +68,8 @@ export function initializeCatalog({reviewRequest, getProfile}) {
   const dialog = document.querySelector('#catalog-idea-dialog');
   const form = document.querySelector('#catalog-idea-form');
   const selection = document.querySelector('#idea-service');
+  const details = form.querySelector('.idea-details');
+  const selectedService = form.querySelector('#idea-selected-service');
   let category = 'all';
 
   function render() {
@@ -84,12 +88,13 @@ export function initializeCatalog({reviewRequest, getProfile}) {
   }
   function refreshServiceNote() {
     const service = services.find(s=>s.id===selection.value);
+    selectedService.hidden = !service;
+    selectedService.textContent = service?.name || '';
     document.querySelector('#idea-service-note').textContent = service ? `${service.options}. ${service.review}` : 'You don’t need the tailoring term. Describe the piece and the change you have in mind.';
   }
   function openIdea(id) {
     if (id !== undefined) selection.value = id;
     refreshServiceNote();
-    document.querySelector('#idea-profile-note').textContent = `Saved under your sample profile: ${getProfile().name}. You can update contact details from the profile button in the header.`;
     dialog.showModal();
   }
   search.addEventListener('input',render);
@@ -110,7 +115,13 @@ export function initializeCatalog({reviewRequest, getProfile}) {
     const service=services.find(s=>s.id===fields.serviceId);
     const request={...fields,id:crypto.randomUUID(),createdAt:new Date().toISOString(),kind:'catalog',serviceName:service?.name||'My own clothing idea',category:service?.category||'custom-idea',customer:{...getProfile()},change:service?.name||'Discuss my clothing idea',status:'Demo — awaiting garment review'};
     dialog.close();
-    reviewRequest(request,{edit:()=>openIdea(),saved:()=>form.reset()});
+    reviewRequest(request, {
+      edit: () => openIdea(),
+      saved: () => {
+        form.reset();
+        details.open = false;
+      },
+    });
   });
   render();
 }

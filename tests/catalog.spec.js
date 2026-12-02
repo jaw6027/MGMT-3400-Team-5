@@ -38,8 +38,9 @@ test('service idea can be reviewed, edited, saved and reopened with legacy reque
   // Seed once; subsequent reloads must use the data saved by the app.
   await openCatalog(page);
   await page.getByRole('button',{name:'Describe my idea: Oversized shirt redesign',exact:true}).click();
+  await expect(page.locator('#idea-selected-service')).toHaveText('Oversized shirt redesign');
   await expect(page.locator('#idea-service')).toHaveValue('thrift-3');
-  await page.getByLabel('Describe your garment or starting material').fill('Striped thrift-store shirt');
+  await page.getByLabel('What piece are we working on?').fill('Striped thrift-store shirt');
   await page.getByLabel('What would you like done?').fill('Tie-front top <script>window.bad=true</script>');
   await page.locator('.idea-details summary').click();
   await page.getByLabel('What should we preserve?').fill('Original collar and buttons');
@@ -82,13 +83,17 @@ test('service idea can be reviewed, edited, saved and reopened with legacy reque
 test('custom idea validates whitespace, escapes text and reports failed storage',async({page})=>{
   await openCatalog(page);
   await page.locator('#catalog-unsure').click();
-  await page.getByLabel('Describe your garment or starting material').fill('   ');
+  await expect(page.locator('#idea-selected-service')).toBeHidden();
+  await expect(page.getByLabel('Service to explore')).toBeHidden();
+  await expect(page.getByLabel('Budget range')).toBeHidden();
+  await page.getByLabel('What piece are we working on?').fill('   ');
   await page.getByLabel('What would you like done?').fill('A custom idea');
   await page.getByRole('button',{name:'Review my idea',exact:true}).click();
   await expect(page.locator('#catalog-idea-dialog')).toBeVisible();
-  await page.getByLabel('Describe your garment or starting material').fill('<img src=x onerror=alert(1)>');
+  await page.getByLabel('What piece are we working on?').fill('<img src=x onerror=alert(1)>');
   await page.getByRole('button',{name:'Review my idea',exact:true}).click();
   await expect(page.locator('#request-content')).toContainText('<img src=x onerror=alert(1)>');
+  await expect(page.locator('#request-content')).not.toContainText('Leftover fabric');
   await expect(page.locator('#request-content img')).toHaveCount(0);
   await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw new Error('quota');};});
   await page.getByRole('button',{name:'Save demo request',exact:false}).click();
@@ -104,7 +109,7 @@ test('catalog and idea form fit phone and tablet widths and draft survives brows
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await page.locator('#catalog-unsure').click();
-    await page.getByLabel('Describe your garment or starting material').fill('A vintage jacket');
+    await page.getByLabel('What piece are we working on?').fill('A vintage jacket');
     await page.locator('.idea-details summary').evaluate(el=>el.parentElement.open=true);
     const bounds=await page.locator('#catalog-idea-dialog').evaluate(el=>({scroll:el.scrollWidth,width:el.clientWidth}));
     expect(bounds.scroll).toBeLessThanOrEqual(bounds.width);
@@ -114,5 +119,5 @@ test('catalog and idea form fit phone and tablet widths and draft survives brows
   await expect(page.locator('#wardrobe-page')).toBeVisible();
   await page.getByRole('button',{name:'Services',exact:true}).click();
   await page.locator('#catalog-unsure').click();
-  await expect(page.getByLabel('Describe your garment or starting material')).toHaveValue('A vintage jacket');
+  await expect(page.getByLabel('What piece are we working on?')).toHaveValue('A vintage jacket');
 });
