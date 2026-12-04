@@ -140,6 +140,31 @@ test('appointment alone and unapproved or changed quotes cannot create orders',a
 });
 
 
+test('recording actual costs preserves the pending proposal and agreed order price', async ({page}) => {
+  await open(page);
+  await request(page);
+  await quote(page);
+  await proposal(page);
+  const offered = (await saved(page)).proposals[0].quote;
+
+  await page.locator('nav').getByRole('button', {name:'Service quotes', exact:true}).click();
+  await page.getByRole('button', {name:'Open quote', exact:true}).click();
+  await page.locator('#actual-no-materials').check();
+  await page.locator('#actual-labor-minutes').fill('120');
+  await page.locator('#actual-fitting-minutes').fill('30');
+  await page.locator('#actual-observed-on').fill('2026-01-02');
+  await page.locator('#actual-rate').fill('25');
+  await page.locator('#actual-overhead-input').fill('5');
+  await page.getByRole('button', {name:'Save actual job records'}).click();
+  await expect(page.locator('#actual-total')).toHaveText('$67.50');
+  await expect(page.locator('#actual-profit')).toHaveText('-$7.50');
+
+  await page.getByRole('button', {name:'Customer fitting', exact:true}).click();
+  await agree(page);
+  expect((await saved(page)).orders[0].quote).toEqual(offered);
+  expect(offered.price).toBe(60);
+});
+
 test('unavailable storage reports an error without breaking the existing site',async({page})=>{
   await page.addInitScript(()=>{Storage.prototype.setItem=()=>{throw Error('storage blocked');};});
   const errors=await open(page);
