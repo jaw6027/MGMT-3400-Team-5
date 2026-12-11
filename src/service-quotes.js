@@ -39,9 +39,9 @@ function estimateCosts(values, materials, observed) {
   );
 }
 
-export function initializeServiceQuotes({ $, $$, read, save, escape, toast, money }) {
+export function initializeServiceQuotes({ $, $$, read, save, escape, toast, money, account }) {
   function storedQuotes() {
-    const records = read(quoteStorageKey, []);
+    const records = account ? account.getStudio().quotes : read(quoteStorageKey, []);
     return Array.isArray(records) ? records : [];
   }
 
@@ -55,7 +55,7 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
   $('nav').insertAdjacentHTML('beforeend', '<button class="nav-link" data-page="quotes">Service quotes</button>');
   $('main').insertAdjacentHTML('beforeend', `<section id="quotes-page" hidden>
     <div class="intro"><div><p class="eyebrow">STAFF · VENTURE ECONOMICS</p><h1>Service Quote<br><em>Calculator.</em></h1><p>Build estimates, record job costs, and compare profit at the set customer price.</p></div><button class="secondary" id="new-quote">+ New quote</button></div>
-    <p class="upload-note">Starting figures are hypothetical classroom examples. Records stay in this browser. Tailor approval is required before confirmation.</p>
+    <p class="upload-note">Starting figures are hypothetical examples. ${account ? 'Quotes are shared with employees.' : 'Records stay in this browser.'} Tailor approval is required before confirmation.</p>
     <div class="quote-layout"><div>
       <form class="panel quote-form" id="quote-form">
         <h2>The service & costs</h2>
@@ -80,7 +80,7 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
         <button type="button" class="secondary" id="use-suggested">Use suggested price as fixed quote</button>
         <p id="quote-error" role="alert" class="field-note"></p>
         <p id="quote-evidence" role="status" class="quote-warning" hidden></p>
-        <div class="quote-approval"><h3>Tailor review</h3><label for="quote-tailor">Approving tailor’s name</label><input id="quote-tailor" maxlength="80" autocomplete="off"/><label class="quote-check"><input id="quote-approved" type="checkbox"/> I am the reviewing tailor and approve this service, costs and fixed quoted price.</label><p class="field-note">Quote edits require fresh approval. The approval record is stored locally.</p></div>
+        <div class="quote-approval"><h3>Tailor review</h3><label for="quote-tailor">Approving tailor’s name</label><input id="quote-tailor" maxlength="80" autocomplete="off"/><label class="quote-check"><input id="quote-approved" type="checkbox"/> I am the reviewing tailor and approve this service, costs and fixed quoted price.</label><p class="field-note">Quote edits require fresh approval.${account ? '' : ' The approval record is stored locally.'}</p></div>
         <div class="quote-actions"><button type="submit" class="secondary">Save draft quote</button><button type="button" class="primary" id="confirm-quote" disabled>Confirm approved quote</button></div>
         <p id="quote-status" role="status" class="field-note">Unsaved draft · awaiting tailor approval</p>
       </form>
@@ -329,24 +329,52 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
     const quotes = storedQuotes();
     $('#quote-list').innerHTML = quotes.length ? quotes.map(q => {
       const needsEvidence = hasUnverifiedMaterials(q.values, q.materials ?? []) || !q.observed;
-      return `<article class="panel request-card"><span class="pill">${q.status === 'confirmed' ? 'Confirmed · local tailor approval' : 'Draft · awaiting approval'}</span><h3>${escape(q.service)}</h3><p>Fixed quote: ${money(Number(q.values.price))}${q.status === 'confirmed' ? `<br>Approved by ${escape(q.tailor)} · ${escape(new Date(q.approvedAt).toLocaleString())}` : ''}</p>${needsEvidence ? '<p class="field-note">Includes hypothetical costs or estimated times.</p>' : ''}<button type="button" class="secondary" data-open-quote="${escape(q.id)}">Open quote</button> <button type="button" class="text-button" data-delete-quote="${escape(q.id)}">Delete quote</button></article>`;
+      const status = q.status === 'confirmed' ? (account ? 'Confirmed · tailor approved' : 'Confirmed · local tailor approval') : 'Draft · awaiting approval';
+      return `<article class="panel request-card"><span class="pill">${status}</span><h3>${escape(q.service)}</h3><p>Fixed quote: ${money(Number(q.values.price))}${q.status === 'confirmed' ? `<br>Approved by ${escape(q.tailor)} · ${escape(new Date(q.approvedAt).toLocaleString())}` : ''}</p>${needsEvidence ? '<p class="field-note">Includes hypothetical costs or estimated times.</p>' : ''}<button type="button" class="secondary" data-open-quote="${escape(q.id)}">Open quote</button> <button type="button" class="text-button" data-delete-quote="${escape(q.id)}">Delete quote</button></article>`;
     }).join('') : '<p class="upload-note">No saved service quotes yet.</p>';
   }
 
-  function writeQuote(record) {
+  async function refresh() {
+    if (account) await account.refresh();
+    renderQuotes();
+    updateQuote();
+  }
+
+  async function writeConnectedQuote(mutation) {
+    const section = $('#quotes-page');
+    if (section.inert) return false;
+    section.inert = true;
+    try {
+      await mutation();
+      return true;
+    } catch (error) {
+      if (error.status === 409) await refresh().catch(() => {});
+      toast(error.message);
+      return false;
+    } finally {
+      section.inert = false;
+    }
+  }
+
+  async function writeQuote(record) {
     const quotes = storedQuotes();
     if (activeQuote && JSON.stringify(quotes.find(q => q.id === activeQuote.id)) !== JSON.stringify(activeQuote)) {
-      toast('This quote changed in another tab. Reopen the saved quote before editing.');
+      toast('This quote has changed. Reopen the saved quote before editing.');
       renderQuotes();
       return false;
     }
-    if (!save(quoteStorageKey, [record, ...quotes.filter(q => q.id !== record.id)])) return false;
-    activeQuote = record;
+    if (account) {
+      if (!await writeConnectedQuote(() => account.saveQuote(record))) return false;
+      activeQuote = storedQuotes().find(quote => quote.id === record.id);
+    } else {
+      if (!save(quoteStorageKey, [record, ...quotes.filter(q => q.id !== record.id)])) return false;
+      activeQuote = record;
+    }
     renderQuotes();
     return true;
   }
 
-  function saveEstimate(confirmed) {
+  async function saveEstimate(confirmed) {
     const estimate = quoteEstimate();
     if (!quoteForm.reportValidity() || !estimate) return;
     const service = $('#quote-service').value.trim();
@@ -361,11 +389,11 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
     if (confirmed && record.actual && !record.actual.baseline) {
       record.actual = { ...record.actual, baseline: estimateSnapshot(record) };
     }
-    if (!writeQuote(record)) return;
+    if (!await writeQuote(record)) return;
     estimateDirty = false;
     updateQuote();
-    $('#quote-status').textContent = confirmed ? `Confirmed locally with tailor approval by ${tailor}.` : 'Draft saved · awaiting tailor approval';
-    toast(confirmed ? 'Approved quote confirmed in this browser.' : 'Draft quote saved in this browser.');
+    $('#quote-status').textContent = confirmed ? `Confirmed${account ? '' : ' locally'} with tailor approval by ${tailor}.` : 'Draft saved · awaiting tailor approval';
+    toast(`${confirmed ? 'Approved quote confirmed' : 'Draft quote saved'}${account ? '.' : ' in this browser.'}`);
   }
 
   function renderTimer() {
@@ -428,7 +456,7 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
     $('#actual-status').textContent = actual ? 'Actual job records saved' : '';
   }
 
-  function saveActual(event) {
+  async function saveActual(event) {
     event.preventDefault();
     if (!activeQuote || estimateDirty || timer) return;
     const materials = readMaterials('actual');
@@ -459,10 +487,10 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
     }
     const baseline = activeQuote.actual?.baseline ?? (activeQuote.status === 'confirmed' ? estimateSnapshot(activeQuote) : null);
     const actual = { baseline, materials, noMaterials, observation, rate, overhead };
-    if (!writeQuote({ ...activeQuote, actual })) return;
+    if (!await writeQuote({ ...activeQuote, actual })) return;
     renderActualForm();
     updateQuote();
-    toast('Actual job records saved in this browser.');
+    toast(account ? 'Actual job records saved.' : 'Actual job records saved in this browser.');
   }
 
   function openQuote(record) {
@@ -530,7 +558,7 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
   });
   $('#confirm-quote').addEventListener('click', () => saveEstimate(true));
   $('#new-quote').addEventListener('click', () => openQuote(null));
-  $('#quote-list').addEventListener('click', event => {
+  $('#quote-list').addEventListener('click', async event => {
     const open = event.target.closest('[data-open-quote]');
     const remove = event.target.closest('[data-delete-quote]');
     const quotes = storedQuotes();
@@ -542,7 +570,10 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
     }
     if (remove) {
       const id = remove.dataset.deleteQuote;
-      if (!save(quoteStorageKey, quotes.filter(quote => quote.id !== id))) return;
+      const record = quotes.find(quote => quote.id === id);
+      if (account) {
+        if (!record || !await writeConnectedQuote(() => account.removeQuote(id, record.revision))) return;
+      } else if (!save(quoteStorageKey, quotes.filter(quote => quote.id !== id))) return;
       if (activeQuote?.id === id) {
         activeQuote = null;
         renderActualForm();
@@ -599,12 +630,12 @@ export function initializeServiceQuotes({ $, $$, read, save, escape, toast, mone
   });
   actualForm.addEventListener('submit', saveActual);
   window.addEventListener('storage', event => {
-    if (event.key !== quoteStorageKey && event.key !== null) return;
+    if (account || (event.key !== quoteStorageKey && event.key !== null)) return;
     renderQuotes();
     updateQuote();
   });
 
   openQuote(null);
   renderQuotes();
-  return { getQuotes: storedQuotes };
+  return { getQuotes: storedQuotes, refresh };
 }

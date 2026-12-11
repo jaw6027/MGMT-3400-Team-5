@@ -5,10 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
+    "dev:demo": "vite --host 0.0.0.0 --mode demo",
     "build": "vite build",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/start.js",
     "preview": "vite preview --host 0.0.0.0",
     "test": "playwright test",
-    "build:pages": "vite build --base=./ --outDir docs",
+    "test:accounts": "playwright test --config playwright.accounts.config.js",
+    "build:pages": "vite build --mode demo --base=./ --outDir docs",
     "export:demo": "node scripts/export-demo.mjs",
     "postbuild:pages": "node -e \"require('node:fs').writeFileSync('docs/.nojekyll','')\"",
     "package:demo": "npm run export:demo && python3 scripts/package-demo.py"

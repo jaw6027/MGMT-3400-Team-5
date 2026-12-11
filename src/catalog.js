@@ -17,27 +17,27 @@ const requestFields = [
 const garmentReview = 'Garment review required. Feasibility, price, and timing are unconfirmed.';
 const searchWords = value => value.toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 
-export function catalogRequestSummary(request) {
+export function catalogRequestSummary(request, connected = false) {
   const fields = requestFields.filter(([, key]) => request[key]);
-  return `<div class="summary"><strong>${safe(request.customer.name)}</strong> · ${safe(request.customer.email)}<br>${fields.map(([label, key])=>`<strong>${label}:</strong> ${safe(request[key])}`).join('<br>')}<br><br>${garmentReview}</div>`;
+  return `<div class="summary"><strong>${safe(request.customer.name)}</strong> · ${safe(request.customer.email)}<br>${fields.map(([label, key])=>`<strong>${connected && key === 'fit' ? 'Preferred fit' : label}:</strong> ${safe(request[key])}`).join('<br>')}<br><br>${garmentReview}</div>`;
 }
 
-export function downloadCatalogRequest(request) {
+export function downloadCatalogRequest(request, connected = false) {
   const fields = requestFields.filter(([, key]) => key !== 'fit' && request[key]);
   const content = [
-    'CraftNDetail classroom demo request',
+    connected ? 'CraftNDetail service request' : 'CraftNDetail classroom demo request',
     garmentReview,
     ...fields.map(([label, key]) => `${label}: ${request[key]}`),
   ].join('\n\n');
   const url = URL.createObjectURL(new Blob([content], {type: 'text/plain;charset=utf-8'}));
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'CraftNDetail-demo-request.txt';
+  link.download = connected ? 'CraftNDetail-service-request.txt' : 'CraftNDetail-demo-request.txt';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function initializeCatalog({reviewRequest, getProfile}) {
+export function initializeCatalog({reviewRequest, getProfile, connected = false}) {
   document.querySelector('nav').insertAdjacentHTML('afterbegin','<button class="nav-link" data-page="catalog">Services</button>');
   document.querySelector('main').insertAdjacentHTML('afterbegin',`<section id="catalog-page" hidden>
     <div class="catalog-hero"><div><p class="eyebrow">CRAFTNDETAIL SERVICE CATALOG</p><h1>Love the piece.<br><em>Imagine the possibilities.</em></h1><p>A thrift-store find. A well-loved favorite. An idea you can’t stop thinking about. Explore ways to make it yours.</p><button class="primary catalog-start" id="catalog-unsure">Describe my own idea <span aria-hidden="true">→</span></button></div><aside class="catalog-note"><span class="eyebrow">FROM FOUND TO FAVORITE</span><h2>“I love this piece—<br>here’s what it could become.”</h2><p>Start with the change you have in mind. We’ll help you put the details into words.</p><p class="field-note">Potential services · Every garment needs review before feasibility, price, or timing can be confirmed.</p></aside></div>
@@ -49,14 +49,14 @@ export function initializeCatalog({reviewRequest, getProfile}) {
   document.body.insertAdjacentHTML('beforeend',`<dialog id="catalog-idea-dialog" aria-labelledby="catalog-idea-title"><form id="catalog-idea-form">
     <button class="close" type="button" data-close aria-label="Close service idea">×</button><h2 id="catalog-idea-title">Describe your idea</h2>
     <p id="idea-selected-service" hidden></p>
-    <p class="muted">Two quick answers are enough. Use fictional details for this demo.</p>
+    <p class="muted">Two quick answers are enough.${connected ? '' : ' Use fictional details for this demo.'}</p>
     <label for="idea-garment">What piece are we working on? <span>(required)</span></label><input id="idea-garment" name="garment" maxlength="150" required autofocus placeholder="An oversized striped shirt"/>
     <label for="idea-notes">What would you like done? <span>(required)</span></label><textarea id="idea-notes" name="notes" maxlength="1500" rows="3" required placeholder="Turn it into a tie-front top"></textarea>
     <details class="idea-details"><summary>Add optional details</summary>
       <label for="idea-service">Service to explore</label><select id="idea-service" name="serviceId" aria-describedby="idea-service-note"><option value="">My own idea / not sure yet</option>${serviceGroups.map(g=>`<optgroup label="${safe(g.name)}">${services.filter(s=>s.category===g.id).map(s=>`<option value="${s.id}">${safe(s.name)}</option>`).join('')}</optgroup>`).join('')}</select><p class="field-note" id="idea-service-note"></p>
       <label for="idea-condition">Condition, fabric label & previous alterations</label><textarea id="idea-condition" name="condition" maxlength="700" rows="2" placeholder="Cotton label; small tear near the hem; no known alterations"></textarea>
       <label for="idea-preserve">What should we preserve?</label><input id="idea-preserve" name="preserve" maxlength="400" placeholder="Original buttons, embroidery, pockets, or sentimental details"/>
-      <label for="idea-fit">Preferred fit & measurements</label><textarea id="idea-fit" name="fit" maxlength="700" rows="2" placeholder="Relaxed fit; waist-length hem. Include units for any measurements."></textarea>
+      <label for="idea-fit">${connected ? 'Preferred fit' : 'Preferred fit & measurements'}</label><textarea id="idea-fit" name="fit" maxlength="700" rows="2" placeholder="Relaxed fit; waist-length hem.${connected ? '' : ' Include units for any measurements.'}"></textarea>${connected ? '<p class="field-note">Save body measurements in Customer fitting.</p>' : ''}
       <label for="idea-inspiration">Inspiration links or descriptions</label><textarea id="idea-inspiration" name="inspiration" maxlength="1000" rows="2" placeholder="A reference link, photo description, or the details you like"></textarea>
       <div class="form-row"><div><label for="idea-budget">Budget range <span>(optional)</span></label><input id="idea-budget" name="budget" maxlength="100" placeholder="e.g., $40–$70; flexible"/></div><div><label for="idea-date">Requested date <span>(optional)</span></label><input type="date" id="idea-date" name="requestedDate" min="2000-01-01" max="2100-12-31"/></div></div><p class="field-note">Your preferences help start the conversation; they are not a quote or promised completion date.</p>
       <label for="idea-leftovers">Leftover fabric preference</label><select id="idea-leftovers" name="leftovers"><option value="">No preference</option><option>Discuss with me</option><option>Return leftover fabric to me</option><option>Explore a matching accessory</option></select>

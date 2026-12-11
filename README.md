@@ -1,24 +1,41 @@
-# CraftNDetail — studio & wardrobe prototype
+# CraftNDetail — studio & wardrobe
 
-A clickable class demonstration for a tailoring and clothing studio concept in Bakersfield, California. Built with plain JavaScript, CSS and Vite. No API keys or external services are required.
+CraftNDetail is a tailoring and clothing studio app for Bakersfield, California. It includes a service catalog, fitting appointments, measurement records, and a personal wardrobe. An offline build is available for class presentations.
+
+## Run the account app
+
+Use Node.js 24 and npm.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the local address printed by Vite. Customers choose **Create customer account** and use their own email and password to sign in. Each customer can access their own profile, requests, appointments, measurements, orders, and wardrobe across browsers. Employees choose **Employee sign in** and use the shared password. They can select registered customers in **Customer fitting** and manage studio quotes.
+
+Set `CND_EMPLOYEE_PASSWORD` to a shared password of at least 12 characters in `.env.local` or the server environment, then restart the app. Customer accounts work while the employee password is unset.
+
+For hosting, run `npm run build` and `npm start` on a Node server behind HTTPS. Set `CND_ORIGIN` to the public origin (for example, `https://studio.example.com`) and `CND_SECURE_COOKIES=1`. The server listens on `127.0.0.1:4173` by default. Use `CND_HOST` and `CND_PORT` to match your hosting environment.
+
+The server stores accounts and records in SQLite at `.data/craftndetail.sqlite`. Set `CND_DATABASE` to a location on persistent storage for hosting. Use a private directory outside the build and public directories. The offline demo keeps its existing browser records. New accounts start with empty records.
 
 ## Service catalog (Priority 1 — Oshea)
 
 Open **Services** to browse 48 potential services across fit adjustments, silhouette changes, repairs, personalization, thrift transformations, and custom clothing. Search matches words in any order and combines with category filters. Each card includes options and garment-review considerations. The `#services` URL fragment opens the catalog directly.
 
-Choose **Describe my idea** on a card to preselect the service, or **Describe my own idea** for an unlisted project. Answer two questions about the garment and the change you want, then review and save. **Add optional details** lets you change the service or add garment notes, fit preferences, inspiration references, budget, a requested date, and leftover fabric preferences. References are stored as text. Saved requests appear in **My requests** under the current sample profile. Unsaved fields remain while browsing but reset on reload. Storage failures keep the review open so you can try again.
+Choose **Describe my idea** on a card to preselect the service, or **Describe my own idea** for an unlisted project. Answer two questions about the garment and the change you want, then review and save. **Add optional details** lets you change the service or add garment notes, fit preferences, inspiration references, budget, a requested date, and leftover fabric preferences. References are stored as text. Saved requests appear in **My requests**. Unsaved fields remain while browsing but reset on reload. Storage failures keep the review open so you can try again.
 
-After saving, choose **Download request summary** on the confirmation screen or in **My requests**. You can attach the text file to a message yourself. The file omits the sample profile contact details and the fit and measurements field. Review any free text before sharing and use fictional details for the demo.
+After saving, choose **Download request summary** on the confirmation screen or in **My requests**. You can attach the text file to a message yourself. The file omits profile contact details and the fit and measurements field. Review any free text before sharing and use fictional details for the demo.
 
-Every garment requires assessment for availability, price, and timing. The site saves requests in the browser and lets customers share a copy manually. It does not contact the studio, create bookings, or change wardrobe or quote records.
+Every garment requires assessment for availability, price, and timing. In the account app, employees can review saved requests in Customer fitting. The demo saves requests in the browser and lets customers share a copy manually.
 
 Catalog content is in `src/catalog-data.js` and the service request flow is in `src/catalog.js`. Validate with the browser suite and regenerate the Pages site and committed demo ZIP after catalog changes.
 
-## Open the clickable website
+## Open the classroom demo
 
 If a chat file preview says **Couldn't load this file**, download the [offline demo ZIP from GitHub](https://github.com/jaw6027/MGMT-3400-Team-5/raw/refs/heads/main/downloads/CraftNDetail-demo.zip) instead. Extract the ZIP, then open `CraftNDetail-demo.html` with a desktop web browser. Do not open the HTML inside the ZIP or a document preview. The archive contains the self-contained app and a short instruction file; it does not require installation. Download a new ZIP for updates. To refresh this archive after source changes, run `npm run package:demo` (Node.js and Python 3 are needed only to build/package, not to view it).
 
-The repository includes a prebuilt GitHub Pages site in `docs/`. A repository administrator can enable hosting once:
+The repository includes a prebuilt static demo for GitHub Pages in `docs/`. A repository administrator can enable hosting once:
 
 1. In GitHub, open **Settings → Pages**.
 2. Under **Build and deployment**, choose **Deploy from a branch**.
@@ -31,18 +48,9 @@ After UI changes, run `npm run build:pages` and commit the updated `docs/` along
 
 For a version that opens without hosting, run `npm run export:demo`. Download `exports/CraftNDetail-demo.html` and open it in Chrome, Edge, Firefox, or Safari. No installation or account is needed to view it. After an update, download a new copy: an existing downloaded file does not update automatically. Browser storage for downloaded files is browser-specific and separate from the hosted website. Use fictional data. Regenerate this file after UI changes; the export is intentionally not committed.
 
-## Run locally
-
-Use Node.js 22.12+ (tested with Node 24) and npm:
-
-```sh
-npm ci
-npm run dev
-```
-
-Open the development address printed by Vite. `npm run build` creates a static `dist/` folder; `npm run preview` serves that production build. Use the existing checkout in cloud tasks; no worktree is needed.
-
 ## Presentation walkthrough
+
+Run `npm run dev:demo` to use the following walkthrough locally.
 
 1. In **Design studio**, compare the terracotta skirt before and after shortening on neutral dressmaker mannequins. Switch between original and knee length, and side-by-side and proposed look.
 2. Open **Jamie's profile** to edit fictional contact details. Its measurements link opens **Customer fitting → Measurements**, with units, a home guide, and explicit storage permission. Measurements do not reshape the mannequin.
@@ -50,13 +58,13 @@ Open the development address printed by Vite. `npm run build` creates a static `
 4. Open **My wardrobe**. Four realistic AI-generated sample product photos are included. Add several garment photos, select their type and activity, and edit items individually afterward.
 5. Filter by lounge, athletic, work, or everyday use. Drag garment photos onto the mannequin outfit board, or use the accessible **Add to outfit** buttons. A piece automatically goes into its top, bottom, or shoes slot; adding another of the same type replaces it. Name and save a look, or clear the current board without deleting saved outfits. Reload to demonstrate persistence.
 
-## What is real, simulated, and deferred
+## Classroom demo features
 
 - Working: browser navigation, original/proposed view selection, editable sample profile, saved demo requests, batch photo upload, wardrobe inventory edits/deletion, activity filtering, mouse/touch drag-and-drop mannequin outfit arrangement, outfit saving/loading/deletion, responsive layout.
 - Prepared AI sample: `public/images/skirt-comparison.png` is a generated before/after illustration inspired by the user's mannequin reference. Changing notes does not generate a new image. Original/short toggles select prepared imagery; no fabricated generation progress is displayed.
 - Wardrobe preview: the four built-in garments use prepared AI images of dressed mannequins, with separate previews for single garments and all four top/bottom combinations. This is not live AI generation or a calculated fit. Uploaded/custom combinations use transparent-margin trimming and adjustable size/height placement. Opaque backgrounds are preserved; background removal, physical garment draping and body-measurement simulation are not implemented. Placement settings are saved with each outfit.
 - Storage: measurements and requests use localStorage; garment images and outfits use IndexedDB. Data is specific to this browser/site and does not synchronize between customers, devices or teammates. Use fictional data only. Clearing browser site data deletes everything. This is customer wardrobe inventory, not a business stock or production management system.
-- Future work: live AI generation through a server-side service, photo consent and retention controls, authenticated customer accounts/database, additional services, staff intake for phone/email/in-person requests, real booking and pricing, optional measurement-based mannequins. Never put AI service credentials in browser code.
+- Future work: live AI generation through a server-side service, photo consent and retention controls, additional services, staff intake for phone/email/in-person requests, optional measurement-based mannequins. Never put AI service credentials in browser code.
 
 ## Service Quote Calculator V2 (Priority 3)
 
@@ -69,19 +77,19 @@ Open **Service quotes** to estimate an alteration or repair, record job costs, a
 
 Total cost includes materials, overhead, and time at the hourly labor rate. The suggested price divides estimated cost by one minus the target margin and rounds up to cents. **Use suggested price as fixed quote** copies that value explicitly. Profit is price minus cost, and margin is profit divided by price. A zero price has undefined margin. Include overhead and other applicable costs when recording the job.
 
-Quotes and observations are stored under `cnd-service-quotes` in this browser. The prototype has local tailor approval and browser-specific storage. Keep a separate record of supplier evidence and job timings you need to retain.
+Employees save quotes and observations to the studio database. In the classroom demo, quote records stay in the browser under `cnd-service-quotes`.
 
 ## Customer fitting
 
-The **Customer fitting** section connects to the existing profile, My requests, and Service quotes. It has Appointments, Measurements, and Orders and fit checks tabs. Use fictional details only; all records are local to this browser. Sample staff access is a view switch, not authentication, and sample email reminders are previews that are never sent.
+The **Customer fitting** section connects profiles, requests, and service quotes. It has Appointments, Measurements, and Orders and fit checks tabs. In the account app, customers see their own fitting records and employees select a registered customer to manage. Customers can book a final fitting when their order is ready for review. The classroom demo uses fictional customer and staff views and previews a reminder email.
 
-- **Appointments:** book an initial, adjustment, or final fitting against a labeled Tuesday–Saturday sample schedule. Availability is checked across customers for each tailor. Rescheduling keeps the same appointment; canceling an appointment leaves the clothing order active. Final checks require that customer's order to be ready for check up.
+- **Appointments:** book an initial, adjustment, or final fitting against the studio’s shared Tuesday–Saturday calendar in Pacific time. Availability is checked across customers. Rescheduling keeps the same appointment. Canceling an appointment leaves the clothing order active. Final checks require that customer's order to be ready for check up.
 - **Measurements:** use the existing customer identity, illustrated tape-placement guides, inches/centimeters (2.54 cm per inch), measurement date, and who measured. Neither storage-permission answer is preselected. Declined measurements stay with the current job and are removed on completion or cancellation, including structured legacy request copies; another active job's measurements and contact details remain. Staff must record permission too, and can manually check studio measurements. New requests copy contact details only, not body measurements. Old unconsented profile measurements are not automatically reused.
-- **Orders:** save a fitting request first. In sample staff view, accept the work and attach a confirmed quote from the existing Service quotes calculator. In customer view, explicitly agree to the offered service and price to create an order. Work statuses are exactly `on going`, `ready for check up`, and `complete`. Cancellation is separate. The accepted price reference stays fixed if a quote is later edited.
+- **Orders:** save a fitting request first. Employees accept the work and attach a confirmed quote from Service quotes. The customer explicitly agrees to the offered service and price to create an order. Work statuses are exactly `on going`, `ready for check up`, and `complete`. Cancellation is separate. The accepted price reference stays fixed if a quote is later edited.
 - **Fit checks and pickup:** completion is rejected by the persistence logic until all required checks pass, all fit problems are resolved, and customer fit approval is recorded. A new problem reopens work and clears approval; resolution does not supply approval. Pickup and its date are recorded separately, only after completion.
 - **Questions:** link questions to appointments or orders; staff reply and record next steps. A general question does not block completion. Staff can explicitly record a question about poor fit as a linked open fit problem.
 
-Workflow records use `cnd-fitting-v1`; profile and request changes update the existing `cnd-profile` and `cnd-requests` records. Wardrobe storage and the quote calculator's approval rules are unchanged. Legacy requests retain stable customer ownership; another customer's records are hidden from the current sample customer's view and remain available to the sample staff customer selector. Linked requests cannot be removed while needed for fitting history. These UI filters are not account security. Free-text notes are not automatically redacted; never enter real customer information.
+Linked requests remain available while needed for fitting history. In the classroom demo, workflow records use `cnd-fitting-v1`, and profile and request changes update the browser's `cnd-profile` and `cnd-requests` records. Existing sample requests retain their original customer associations.
 
 After changing this section, run `npm run build:pages` and `npm run package:demo` to refresh the checked-in Pages site and downloadable demo. `npm run export:demo` embeds the fitting module, styles, diagrams, and existing images into the single offline HTML file.
 
@@ -90,6 +98,7 @@ After changing this section, run `npm run build:pages` and `npm run package:demo
 ```sh
 npm run build
 npm test
+npm run test:accounts
 ```
 
 Browser tests use Playwright with `/usr/bin/chromium` in this cloud environment. Set `CHROMIUM_PATH` to a compatible local Chromium executable elsewhere. Tests cover preview choices, sample profile/request persistence, photo upload, wardrobe filters and editing, saved outfits and removal, phone layout, real Chromium touch input, cancellation, dressed preview selection, and saved placement controls. Quote tests additionally cover multiple pricing examples, fitting-time losses, zero costs/prices, invalid inputs, local draft persistence, approval requirements/reset, and navigation at phone, tablet and desktop widths.
@@ -98,7 +107,7 @@ Customer fitting tests also exercise overlapping appointments, cross-customer re
 
 ## Team integration
 
-Services, Design studio, My requests, My wardrobe, Service quotes, and Customer fitting share the existing navigation. Customer fitting receives current profiles, requests, and confirmed quotes through an explicit bridge in `src/main.js`; it does not replace the catalog, wardrobe, or pricing calculator. Keep payment and real confirmed orders separate from this browser-only class demonstration.
+Services, Design studio, My requests, My wardrobe, Service quotes, and Customer fitting share the app navigation. Customer fitting receives current profiles, requests, and confirmed quotes through the bridge in `src/main.js`.
 
 Prototype imagery, including the four transparent sample garment product photos, was generated with OpenAI image generation. The lighter interface uses white cards, charcoal text, and muted teal accents. Existing built-in sample items receive the new imagery without changing their names, tags, or saved outfit references; uploaded clothing and deleted samples are preserved.
 

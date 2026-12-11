@@ -1,5 +1,4 @@
-import './style.css';
-import './fitting.css';
+import { currentAccount } from './account.js';
 import { initializeServiceQuotes } from './service-quotes.js';
 import { initializeFitting } from './fitting.js';
 import { initializeCatalog, catalogRequestSummary, downloadCatalogRequest } from './catalog.js';
@@ -15,22 +14,34 @@ const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
-const defaultProfile = {name:'Jamie Lee',email:'jamie@example.com',phone:''};
-let profile = {...defaultProfile, ...read('cnd-profile', {})};
-let requests = read('cnd-requests', []);
+const account = currentAccount();
+const employee = account?.user.role === 'employee';
+let profile = account ? account.getStudio().profile : {name:'Jamie Lee',email:'jamie@example.com',phone:'', ...read('cnd-profile', {})};
+let requests = account ? account.getStudio().requests : read('cnd-requests', []);
 if (!Array.isArray(requests)) requests = [];
 let fitting;
-const customerContact = () => ({customerId:profile.customerId,name:profile.name,email:profile.email,phone:profile.phone});
+let wardrobeStarted = false;
+const customerContact = () => {
+  const contact = account ? account.getStudio().profile : profile;
+  return {customerId:contact.customerId,name:contact.name,email:contact.email,phone:contact.phone};
+};
 let length = 'short';
 let toastTimer;
 function toast(message) { $('#toast').textContent = message; $('#toast').style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').style.display = 'none', 4000); }
 function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { toast('Browser storage is full or unavailable. Your changes were not saved.'); return false; } }
 function page(name) {
-  for (const id of ['design','requests','wardrobe','quotes','catalog','fitting']) $(`#${id}-page`).hidden = id !== name;
+  if (employee && !['fitting','quotes'].includes(name)) name = 'fitting';
+  if (account && !employee && name === 'quotes') name = 'fitting';
+  for (const section of $$('main > section')) section.hidden = section.id !== `${name}-page`;
   $$('.nav-link').forEach(button => button.classList.toggle('active', button.dataset.page === name));
   if (name === 'requests') renderRequests();
   if (name === 'fitting') fitting.render();
-  if (name === 'wardrobe') renderWardrobe();
+  if (name === 'wardrobe') {
+    renderWardrobe();
+    if (account && !wardrobeStarted) initializeWardrobe();
+  }
+  if (account && (name === 'fitting' || name === 'requests')) fitting.refresh().catch(error => toast(error.message));
+  if (account && name === 'quotes') serviceQuotes.refresh().catch(error => toast(error.message));
   window.scrollTo({top:0,behavior:'smooth'});
 }
 document.addEventListener('click', event => {
@@ -54,28 +65,44 @@ function openProfile() { fitting.openProfile(); }
 $('#open-profile').addEventListener('click',openProfile);
 $('#measurements-link').addEventListener('click',openProfile);
 function requestSummary(request) {
-  if (request.kind === 'catalog') return catalogRequestSummary(request);
+  if (request.kind === 'catalog') return catalogRequestSummary(request, Boolean(account));
   return `<div class="summary"><strong>${escape(request.customer.name)}</strong> · ${escape(request.customer.email)}<br>Terracotta midi skirt · ${escape(request.change)}<br>${escape(request.notes || 'No additional notes.')}<br><br>Price & timing: to be confirmed at a fitting.<br>Measurements are managed with permission in Customer fitting, not copied into this request.<br>Preview: prepared AI illustration, not a fit guarantee.</div>`;
 }
 function reviewRequest(request, {edit, saved} = {}) {
   const isCatalog = request.kind === 'catalog';
   const dialog = $('#request-dialog');
   const heading = isCatalog ? 'Review your service request' : 'Review your fitting request.';
-  $('#request-content').innerHTML = `<p class="eyebrow">LET’S TALK ABOUT YOUR FIT</p><h2 id="request-heading" tabindex="-1">${heading}</h2><p class="muted">This is a presentation example. Saving it does not contact the studio or book an appointment.</p>${requestSummary(request)}${edit ? '<button class="secondary" id="edit-request">Edit my idea</button>' : ''}<button class="primary" id="confirm-request">Save demo request <span>↗</span></button><p id="request-save-error" role="alert" class="fit-error"></p>`;
+  const description = account ? 'Save this request for the studio to review. You can book a fitting after saving.' : 'This is a presentation example. Saving it does not contact the studio or book an appointment.';
+  $('#request-content').innerHTML = `<p class="eyebrow">LET’S TALK ABOUT YOUR FIT</p><h2 id="request-heading" tabindex="-1">${heading}</h2><p class="muted">${description}</p>${requestSummary(request)}${edit ? '<button class="secondary" id="edit-request">Edit my idea</button>' : ''}<button class="primary" id="confirm-request">${account ? 'Save request' : 'Save demo request'} <span>↗</span></button><p id="request-save-error" role="alert" class="fit-error"></p>`;
   if (edit) $('#edit-request').addEventListener('click',()=>{$('#request-dialog').close();edit();});
-  $('#confirm-request').addEventListener('click', () => {
-    const next = [request,...requests];
-    if (!save('cnd-requests', next)) {
-      $('#request-save-error').textContent = 'Your request could not be saved. Your details are still here. Try again or return to edit.';
+  $('#confirm-request').addEventListener('click', async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    let requestId = request.id;
+    try {
+      if (account) {
+        const studio = await account.addRequest(request);
+        requestId = studio.requestId;
+        requests = studio.requests;
+        fitting.render();
+      } else {
+        const next = [request,...requests];
+        if (!save('cnd-requests', next)) throw new Error('Your request could not be saved. Your details are still here. Try again or return to edit.');
+        requests = next;
+      }
+    } catch (error) {
+      button.parentElement?.querySelector('#request-save-error')?.replaceChildren(error.message);
+      button.disabled = false;
       return;
     }
-    requests = next;
     updateCount();
     if (saved) saved();
-    const download = isCatalog ? `<p class="field-note">Download a text copy to share yourself. It omits your profile contact details and the fit and measurements field. Review any details you typed before sharing.</p><button type="button" class="secondary" data-download-catalog-request="${escape(request.id)}">Download request summary</button>` : '';
-    $('#request-content').innerHTML = `<div class="success-mark">✓</div><h2 id="request-heading" tabindex="-1">Demo request saved</h2><p class="muted">Your sample request is saved in this browser. No appointment has been booked and nothing has been sent to the studio.</p>${download}<div class="fit-actions"><button class="primary" id="see-requests">View my requests <span>→</span></button><button type="button" class="secondary" id="fit-book-saved">Schedule a fitting for this request</button></div>`;
+    if (!button.isConnected || !dialog.open) return;
+    const download = isCatalog ? `<p class="field-note">Download a text copy to share yourself. It omits your profile contact details and the fit and measurements field. Review any details you typed before sharing.</p><button type="button" class="secondary" data-download-catalog-request="${escape(requestId)}">Download request summary</button>` : '';
+    const confirmation = account ? 'Your request is in your account and ready for studio review.' : 'Your sample request is saved in this browser. No appointment has been booked and nothing has been sent to the studio.';
+    $('#request-content').innerHTML = `<div class="success-mark">✓</div><h2 id="request-heading" tabindex="-1">${account ? 'Request saved' : 'Demo request saved'}</h2><p class="muted">${confirmation}</p>${download}<div class="fit-actions"><button class="primary" id="see-requests">View my requests <span>→</span></button><button type="button" class="secondary" id="fit-book-saved">Schedule a fitting for this request</button></div>`;
     $('#see-requests').addEventListener('click', () => { $('#request-dialog').close(); page('requests'); });
-    $('#fit-book-saved').addEventListener('click', () => { $('#request-dialog').close(); fitting.openRequest(request.id,{book:true}); });
+    $('#fit-book-saved').addEventListener('click', () => { $('#request-dialog').close(); fitting.openRequest(requestId,{book:true}); });
     $('#request-heading').focus();
   });
   dialog.showModal();
@@ -85,7 +112,7 @@ document.addEventListener('click', event => {
   const button = event.target.closest('[data-download-catalog-request]');
   if (!button) return;
   const request = fitting.customerRequests().find(item => item.id === button.dataset.downloadCatalogRequest && item.kind === 'catalog');
-  if (request) downloadCatalogRequest(request);
+  if (request) downloadCatalogRequest(request, Boolean(account));
 });
 $('#request-fitting').addEventListener('click', () => {
   reviewRequest({ id: crypto.randomUUID(), createdAt: new Date().toISOString(), customer:customerContact(), change: length === 'short' ? 'Shorten to knee length' : 'Keep original length; discuss options', notes:$('#notes').value.trim(),status:'Demo — awaiting fitting' });
@@ -100,17 +127,36 @@ $('nav').insertAdjacentHTML('beforeend','<button class="nav-link" data-page="war
 document.body.insertAdjacentHTML('beforeend',`<dialog id="garment-dialog"><form id="garment-form"><button type="button" class="close" data-close aria-label="Close clothing form">×</button><p class="eyebrow">BUILD YOUR CLOSET</p><h2>A place for every piece.</h2><p class="muted">Upload one or several clothing photos. Each photo becomes a separate inventory item you can rename.</p><label for="garment-files">Clothing photos</label><input id="garment-files" type="file" accept="image/jpeg,image/png,image/webp" multiple required/><p class="field-note">JPEG, PNG or WebP · Up to 12 photos per upload · 8 MB each. Images are resized for browser storage.</p><label for="garment-name">Item name (one photo) / collection name (multiple)</label><input id="garment-name" maxlength="80" placeholder="Cream work shirt"/><label for="garment-category">Type</label><select id="garment-category"><option value="top">Top</option><option value="bottom">Bottom</option><option value="shoes">Shoes</option></select><label for="garment-activity">Activity</label><select id="garment-activity"><option>Everyday</option><option>Lounge</option><option>Athletic</option><option>Work</option></select><button class="primary" id="upload-submit">Add to my wardrobe <span>+</span></button><p id="upload-error" class="field-note" role="alert"></p></form></dialog>`);
 let db, items = [], outfits = [], filter = 'All', slots = {top:null,bottom:null,shoes:null};
 let fit = {topScale:100,topY:0,bottomScale:100,bottomY:0};
-const databaseReady = new Promise((resolve,reject) => {
+const databaseReady = account ? null : new Promise((resolve,reject) => {
   const req = indexedDB.open('craftndetail-wardrobe',1);
   req.onupgradeneeded = () => { req.result.createObjectStore('items',{keyPath:'id'}); req.result.createObjectStore('outfits',{keyPath:'id'}); };
   req.onsuccess = () => { db = req.result; resolve(); }; req.onerror = () => reject(req.error);
 });
 async function storeRead(store) { await databaseReady; return new Promise((resolve,reject) => { const req = db.transaction(store).objectStore(store).getAll(); req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error); }); }
-async function writeRecords(store, records, operation = 'put') { await databaseReady; return new Promise((resolve,reject) => { const tx = db.transaction(store,'readwrite'); records.forEach(record => tx.objectStore(store)[operation](record)); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); }); }
+async function writeRecords(store, records, operation = 'put') {
+  if (account) {
+    const payload = store === 'items' && operation === 'put'
+      ? records.map(({id, name, category, activity, image}) => ({id, name, category, activity, image}))
+      : records;
+    await account.writeWardrobe(store, operation, payload);
+    return;
+  }
+  await databaseReady;
+  return new Promise((resolve,reject) => { const tx = db.transaction(store,'readwrite'); records.forEach(record => tx.objectStore(store)[operation](record)); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); tx.onabort = () => reject(tx.error); });
+}
 async function initializeWardrobe() {
+  wardrobeStarted = true;
+  if (account) {
+    $('#wardrobe-count').textContent = 'Loading your wardrobe…';
+    $('#add-garment').disabled = true;
+  }
   try {
-    items = await storeRead('items'); outfits = await storeRead('outfits');
-    if (!items.length && !read('cnd-wardrobe-seeded',false)) {
+    if (account) {
+      ({ items, outfits } = await account.loadWardrobe());
+    } else {
+      items = await storeRead('items'); outfits = await storeRead('outfits');
+    }
+    if (!account && !items.length && !read('cnd-wardrobe-seeded',false)) {
       items = [{id:'sample-top',name:'Cream everyday tee',category:'top',activity:'Everyday',image:samplePhotos['sample-top']},{id:'sample-bottom',name:'Terracotta lounge trousers',category:'bottom',activity:'Lounge',image:samplePhotos['sample-bottom']},{id:'sample-work',name:'Studio work shirt',category:'top',activity:'Work',image:samplePhotos['sample-work']},{id:'sample-athletic',name:'Athletic leggings',category:'bottom',activity:'Athletic',image:samplePhotos['sample-athletic']}];
       await writeRecords('items',items); save('cnd-wardrobe-seeded',true);
     }
@@ -121,12 +167,18 @@ async function initializeWardrobe() {
       items = items.map(item => refreshed.find(updated => updated.id === item.id) || item);
     }
     items = await Promise.all(items.map(async item => ({...item,displayImage:await trimTransparent(item.image)})));
+    $('#add-garment').disabled = false;
     renderWardrobe();
-  } catch { $('#wardrobe-grid').innerHTML = '<p class="upload-note">Wardrobe storage is unavailable in this browser. Allow site storage and reload to use this section.</p>'; $('#add-garment').disabled = true; }
+  } catch {
+    wardrobeStarted = false;
+    $('#wardrobe-count').textContent = '';
+    $('#wardrobe-grid').textContent = account ? 'Your wardrobe could not be loaded. Reload to try again.' : 'Wardrobe storage is unavailable in this browser. Allow site storage and reload to use this section.';
+    $('#add-garment').disabled = true;
+  }
 }
 function renderWardrobe() {
   const visible = items.filter(item => filter === 'All' || item.activity === filter);
-  $('#wardrobe-count').textContent = `${visible.length} shown · ${items.length} pieces in your wardrobe · AI sample photos included`;
+  $('#wardrobe-count').textContent = `${visible.length} shown · ${items.length} pieces in your wardrobe${account ? '' : ' · AI sample photos included'}`;
   $('#wardrobe-grid').innerHTML = visible.length ? visible.map(item => `<article class="panel wardrobe-item"><div class="garment-photo" draggable="false" data-drag-item="${escape(item.id)}" aria-label="Drag ${escape(item.name)} onto the mannequin"><img src="${escape(item.image)}" alt="${escape(item.name)}" draggable="false"/><span class="drag-label" aria-hidden="true">⠿ Drag to mannequin</span></div><button class="remove-item" data-remove-item="${escape(item.id)}" aria-label="Remove ${escape(item.name)}">×</button><h3>${escape(item.name)}</h3><p>${escape(item.activity)} · ${escape(item.category)}</p><button class="secondary" data-wear="${escape(item.id)}">${slots[item.category]===item.id?'✓ On outfit board':'Add to outfit'}</button><button class="text-button" data-edit="${escape(item.id)}">Edit details</button></article>`).join('') : '<div class="empty-state"><h3>Room for something you love.</h3><p>Add a clothing photo or choose another activity.</p></div>';
   renderOutfit();
   $('#saved-outfits').innerHTML = `<h2>Saved outfits</h2>${outfits.length ? outfits.map(o => `<article class="panel outfit-card"><h3>${escape(o.name)}</h3><p>${escape(o.activity)} · ${Object.values(o.slots).filter(Boolean).length} pieces</p><button class="secondary" data-load-outfit="${escape(o.id)}">Open outfit</button> <button class="text-button" data-remove-outfit="${escape(o.id)}">Remove</button></article>`).join('') : '<p class="upload-note">Your saved outfits will appear here.</p>'}`;
@@ -143,7 +195,7 @@ function renderOutfit() {
   $('#outfit-drop-zone').classList.toggle('wearing-top',Boolean(slots.top));
   $('#outfit-drop-zone').classList.toggle('wearing-bottom',Boolean(slots.bottom));
   $('#placement-controls').hidden = styled;
-  $('#preview-type').textContent = styled ? 'Prepared dressed preview · AI styling illustration, not a fit guarantee.' : 'Photo placement · choose a sample top and bottom for a dressed preview. Adjust uploaded photos below.';
+  $('#preview-type').textContent = styled ? 'Prepared dressed preview · AI styling illustration, not a fit guarantee.' : account ? 'Adjust the placement of uploaded photos below.' : 'Photo placement · choose a sample top and bottom for a dressed preview. Adjust uploaded photos below.';
   if (styled) { const image = $('#styled-look img'); const sheet = pair ? styledOutfitsPhoto : styledSinglesPhoto; if (image.getAttribute('src') !== sheet) image.src = sheet; image.style.left = `${-(pair?col:single[1])*100}%`; image.style.top = `${-(pair?row:single[0])*100}%`; }
   $('#outfit-drop-zone').style.setProperty('--top-scale',fit.topScale/100);
   $('#outfit-drop-zone').style.setProperty('--top-offset',`${fit.topY}px`);
@@ -170,7 +222,11 @@ $('#garment-form').addEventListener('submit', async event => {
   button.disabled = true; $('#upload-error').textContent = '';
   try {
     const records = [];
-    for (const [index,file] of files.entries()) records.push({id:crypto.randomUUID(),name:($('#garment-name').value.trim() || file.name.replace(/\.[^.]+$/,'')) + (files.length>1?` ${index+1}`:''),category:$('#garment-category').value,activity:$('#garment-activity').value,image:await resizePhoto(file)});
+    for (const [index,file] of files.entries()) {
+      const suffix = files.length > 1 ? ` ${index+1}` : '';
+      const name = ($('#garment-name').value.trim() || file.name.replace(/\.[^.]+$/,'') || 'Clothing item').slice(0, 80 - suffix.length);
+      records.push({id:crypto.randomUUID(),name:name + suffix,category:$('#garment-category').value,activity:$('#garment-activity').value,image:await resizePhoto(file)});
+    }
     await writeRecords('items',records); for (const record of records) record.displayImage = await trimTransparent(record.image); items.push(...records); renderWardrobe(); $('#garment-dialog').close(); toast(`${records.length} clothing ${records.length===1?'item':'items'} added.`);
   } catch(error) { $('#upload-error').textContent = error.message || 'Photos could not be saved. Try smaller files or allow browser storage.'; }
   finally { button.disabled = false; }
@@ -192,7 +248,7 @@ $('#outfit-slots').addEventListener('click', event => { const button = event.tar
 $('#save-outfit').addEventListener('click', async () => {
   if (!Object.values(slots).some(Boolean)) { toast('Add at least one clothing item to your outfit.'); return; }
   const outfit = {id:crypto.randomUUID(),name:$('#outfit-name').value.trim()||'My everyday look',activity:$('#outfit-activity').value,slots:{...slots},fit:{...fit}};
-  try { await writeRecords('outfits',[outfit]); outfits.push(outfit); renderWardrobe(); toast('Outfit saved in this browser.'); } catch { toast('Could not save your outfit.'); }
+  try { await writeRecords('outfits',[outfit]); outfits.push(outfit); renderWardrobe(); toast(account ? 'Outfit saved to your account.' : 'Outfit saved in this browser.'); } catch(error) { toast(error.message || 'Could not save your outfit.'); }
 });
 $('#saved-outfits').addEventListener('click', async event => {
   const load = event.target.closest('[data-load-outfit]'), remove = event.target.closest('[data-remove-outfit]');
@@ -320,16 +376,43 @@ $('#clear-outfit').addEventListener('click', () => {
   renderWardrobe();
   toast('Outfit board cleared. Your saved looks are unchanged.');
 });
-updateCount(); initializeWardrobe();
-
 const money = value => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(value);
-const serviceQuotes = initializeServiceQuotes({$, $$, read, save, escape, toast, money});
+const serviceQuotes = !account || employee ? initializeServiceQuotes({$, $$, read, save, escape, toast, money, account}) : null;
+
+function updateProfileLabel() {
+  if (employee) return;
+  const name = account ? customerContact().name : 'Jamie';
+  $('#open-profile .avatar').textContent = account ? name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase() : 'JL';
+  $('#open-profile > span:last-child').textContent = account ? name : 'Jamie’s profile ⌄';
+}
 
 fitting = initializeFitting({
-  read,escape,toast,page,money,requestSummary,updateCount,
-  getProfile:()=>profile,setProfile:value=>{profile=value;},
-  getRequests:()=>requests,setRequests:value=>{requests=value;},getQuotes:serviceQuotes.getQuotes,
+  read,escape,toast,page,money,requestSummary,updateCount,account,
+  getProfile:()=>profile,setProfile:value=>{profile=value;updateProfileLabel();},
+  getRequests:()=>requests,setRequests:value=>{requests=value;},getQuotes:()=>serviceQuotes?.getQuotes() ?? [],
 });
-updateCount();
-initializeCatalog({reviewRequest,getProfile:customerContact});
-if (location.hash === '#services') page('catalog');
+if (employee) {
+  $$('nav [data-page="design"], nav [data-page="requests"], nav [data-page="wardrobe"]').forEach(button => { button.hidden = true; });
+  page('fitting');
+} else {
+  updateCount();
+  if (!account) initializeWardrobe();
+  initializeCatalog({reviewRequest,getProfile:customerContact,connected:Boolean(account)});
+  if (location.hash === '#services') page('catalog');
+  updateProfileLabel();
+  if (account) {
+    $('#open-profile').setAttribute('aria-label', 'My profile');
+    $('#notes').value = '';
+    $('#requests-page .intro p:not(.eyebrow)').textContent = 'Review your requests and schedule a fitting.';
+    $('#clear-requests').textContent = 'Clear saved requests';
+    $('#wardrobe-page .upload-note').textContent = 'Drag a clothing photo onto the mannequin, or use “Add to outfit.” Your wardrobe and saved looks are private to your account.';
+    $('#garment-dialog .field-note').textContent = 'JPEG, PNG or WebP · Up to 12 photos per upload · 8 MB each. Images are resized before upload.';
+  } else {
+    $('#measurements-link small').textContent = 'Review Jamie’s sample profile';
+  }
+}
+$('#account-screen').hidden = true;
+$('#demo-notice').hidden = $('#demo-footer').hidden = Boolean(account);
+$('#open-profile').hidden = employee;
+$('#sign-out').hidden = !account;
+$('nav').hidden = $('main').hidden = false;

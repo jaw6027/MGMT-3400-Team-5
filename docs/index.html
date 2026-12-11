@@ -6,17 +6,46 @@
   <meta name="theme-color" content="#17685f" />
   <meta name="description" content="Explore a new fit with CraftNDetail, a tailoring and clothing studio concept in Bakersfield, California." />
   <title>CraftNDetail — Your next perfect fit</title>
-  <script type="module" crossorigin src="./assets/index-BSwbfUC9.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D4p9-fPd.css">
+  <script type="module" crossorigin src="./assets/index-D7UQH3i5.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DiAOD5Re.css">
 </head>
 <body>
-  <div class="demo-banner">CraftNDetail · Tailoring & wardrobe studio <span>Interactive class prototype · Sample information only</span></div>
+  <div class="demo-banner">CraftNDetail · Tailoring & wardrobe studio <span id="demo-notice" hidden>Interactive class prototype · Sample information only</span></div>
   <header class="header wrap">
     <a class="brand" href="#" aria-label="CraftNDetail home"><span class="brand-icon">✂</span><span>Craft<span class="brand-n">N</span>Detail<small>TAILORING & CLOTHING STUDIO</small></span></a>
-    <nav aria-label="Main navigation"><button class="nav-link active" data-page="design">Design studio</button><button class="nav-link" data-page="requests">My requests <span id="request-count">0</span></button></nav>
-    <button class="profile-trigger" id="open-profile"><span class="avatar">JL</span><span>Jamie’s profile <span aria-hidden="true">⌄</span></span></button>
+    <nav aria-label="Main navigation" hidden><button class="nav-link active" data-page="design">Design studio</button><button class="nav-link" data-page="requests">My requests <span id="request-count">0</span></button></nav>
+    <div class="account-controls">
+      <button class="profile-trigger" id="open-profile" hidden><span class="avatar" aria-hidden="true"></span><span>My profile</span></button>
+      <button class="text-button" id="sign-out" type="button" hidden>Sign out</button>
+    </div>
   </header>
-  <main class="wrap">
+  <section class="wrap account-screen" id="account-screen" aria-label="CraftNDetail account">
+    <p id="account-loading" role="status">Opening CraftNDetail…</p>
+    <div class="account-layout" id="account-layout" hidden>
+      <div class="account-intro">
+        <h1>Your CraftNDetail account</h1>
+        <p>Book a fitting, keep your measurements in one place, and follow the work on your garments.</p>
+      </div>
+      <div class="panel account-panel">
+        <h2 id="account-heading" tabindex="-1">Customer sign in</h2>
+        <form id="account-form" aria-labelledby="account-heading">
+          <div id="account-name-field" hidden><label for="account-name">Name</label><input id="account-name" name="name" autocomplete="name" maxlength="80" disabled /></div>
+          <div id="account-email-field"><label for="account-email">Email</label><input id="account-email" name="email" type="email" autocomplete="username" maxlength="120" required /></div>
+          <label for="account-password" id="account-password-label">Password</label>
+          <input id="account-password" name="password" type="password" autocomplete="current-password" maxlength="128" required />
+          <p class="field-note" id="account-password-note" hidden>Use at least 12 characters.</p>
+          <button class="primary" id="account-submit" type="submit">Sign in</button>
+          <p id="account-error" class="fit-error" role="alert"></p>
+        </form>
+        <div class="account-options" aria-label="Account options">
+          <button class="text-button" data-account-mode="register" type="button">Create customer account</button>
+          <button class="text-button" data-account-mode="login" type="button" hidden>Customer sign in</button>
+          <button class="text-button" data-account-mode="employee-login" type="button">Employee sign in</button>
+        </div>
+      </div>
+    </div>
+  </section>
+  <main class="wrap" hidden>
     <section id="design-page">
       <div class="intro"><div><p class="eyebrow">MADE FOR YOU · BAKERSFIELD, CA</p><h1>Find your next fit.</h1><p>Explore an alteration, organize your wardrobe, or plan an outfit.</p></div></div>
       <ol class="steps" aria-label="Design process"><li class="current"><span>01</span> Your garment</li><li><span>02</span> Explore the look</li><li><span>03</span> Plan your fitting</li></ol>
@@ -29,7 +58,7 @@
           <label for="length">Your new length</label><div class="choice-group" id="length"><button data-length="original" aria-pressed="false">Keep original</button><button class="selected" data-length="short" aria-pressed="true">Knee length</button></div>
           <p class="field-note">One prepared alteration example. More lengths and services can be added later.</p>
           <label for="notes">Tell us what you have in mind <span>(optional)</span></label><textarea id="notes" rows="3" maxlength="500" placeholder="A shorter everyday skirt, keeping the original shape…">I’d like this skirt shortened to knee length, keeping its original shape.</textarea><div class="field-note">Your notes travel with your request; they do not regenerate this preview.</div>
-          <button class="measurement-link" id="measurements-link"><span>⌁</span><span>Measurements & contact<small>Review Jamie’s sample profile</small></span><span>↗</span></button>
+          <button class="measurement-link" id="measurements-link"><span>⌁</span><span>Measurements & contact<small>Manage your profile and measurements</small></span><span>↗</span></button>
           <button class="primary" id="request-fitting">Review fitting request <span>↗</span></button><p class="no-payment">No payment or booking required to explore.</p>
         </aside>
         <section class="preview-panel panel" aria-labelledby="preview-title">
@@ -43,8 +72,8 @@
     </section>
     <section id="requests-page" hidden><div class="intro"><div><p class="eyebrow">YOUR STUDIO NOTEBOOK</p><h1>A new chapter<br><em>for your favorite clothes.</em></h1><p>Demo requests are saved in this browser only. Nothing is sent to the studio.</p></div><button class="secondary" data-page="design">+ Explore an alteration</button></div><div id="requests-list"></div><button id="clear-requests" class="text-button">Clear saved demo requests</button></section>
   </main>
-  <footer class="wrap footer"><span class="footer-brand">CraftNDetail</span><span>Crafted with care in Bakersfield, California.</span><span>Class concept · No live bookings</span></footer>
-  <dialog id="profile-dialog"><form id="profile-form"><button type="button" class="close" aria-label="Close profile" data-close>×</button><h2>Contact & measurements</h2><p>Open the sample profile to edit contact details or manage measurements and storage permission in Customer fitting.</p></form></dialog>
+  <footer class="wrap footer"><span class="footer-brand">CraftNDetail</span><span>Crafted with care in Bakersfield, California.</span><span id="demo-footer" hidden>Class concept · No live bookings</span></footer>
+  <dialog id="profile-dialog"><form id="profile-form"><button type="button" class="close" aria-label="Close profile" data-close>×</button><h2>Contact & measurements</h2></form></dialog>
   <dialog id="request-dialog" aria-labelledby="request-heading"><button class="close" aria-label="Close fitting request" data-close>×</button><div id="request-content"></div></dialog>
   <div id="toast" role="status" aria-live="polite"></div>
 </body>
