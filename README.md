@@ -19,12 +19,6 @@ For hosting, run `npm run build` and `npm start` on a Node server behind HTTPS. 
 
 The server stores accounts and records in SQLite at `.data/craftndetail.sqlite`. Set `CND_DATABASE` to a location on persistent storage for hosting. Use a private directory outside the build and public directories. The offline demo keeps its existing browser records. New accounts start with empty records.
 
-## Try the account preview
-
-Download and extract the [interactive account preview](https://github.com/jaw6027/MGMT-3400-Team-5/raw/refs/heads/main/downloads/CraftNDetail-account-preview.zip). Open `CraftNDetail-account-preview.html` in a browser and choose **Try as a customer** to explore a fictional account with an appointment and measurements. To practice employee sign-in, use the preview password shown on the sign-in screen.
-
-Use fictional details. The preview keeps accounts and changes in your browser. Run `npm run export:account-preview` to regenerate the download.
-
 ## Service catalog (Priority 1 — Oshea)
 
 Open **Services** to browse 48 potential services across fit adjustments, silhouette changes, repairs, personalization, thrift transformations, and custom clothing. Search matches words in any order and combines with category filters. Each card includes options and garment-review considerations. The `#services` URL fragment opens the catalog directly.
