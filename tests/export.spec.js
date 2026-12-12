@@ -89,6 +89,7 @@ test('offline customer sign-in isolates each of the ten profiles and seed record
       await signInCustomer(page, index + 1);
       await expect(page.locator('#open-profile')).toContainText(name);
       await expect(nav(page, 'quotes')).toBeHidden();
+      await expect(nav(page, 'referrals')).toBeHidden();
       await expect(page.locator('#fit-customer-select')).toBeHidden();
       await nav(page, 'requests').click();
       const requests = page.locator('#requests-list');
@@ -177,6 +178,25 @@ test('a new customer and staff share fitting changes across browser restarts', a
     await signInButton(page).click();
     const customers = page.locator('#fit-customer-select');
     await expect(customers).toBeVisible();
+    await expect(nav(page, 'requests')).toBeHidden();
+    await expect(nav(page, 'wardrobe')).toBeHidden();
+    await nav(page, 'design').click();
+    await page.getByRole('button', { name: 'Keep original', exact: true }).click();
+    await expect(page.locator('.after')).toHaveClass(/original/);
+    await page.getByRole('button', { name: 'Proposed look', exact: true }).click();
+    await expect(page.locator('.before')).toBeHidden();
+    await expect(page.locator('#request-fitting')).toBeHidden();
+    await expect(page.locator('#measurements-link')).toBeHidden();
+    await expect(page.locator('#notes')).toBeHidden();
+    await expect(page.getByRole('button', { name: /Open my wardrobe/ })).toBeHidden();
+    await nav(page, 'catalog').click();
+    await expect(page.locator('.service-card')).toHaveCount(48);
+    await page.getByRole('button', { name: 'Reimagine a thrift find', exact: true }).click();
+    await page.getByLabel('Find a service or an idea').fill('scarf');
+    await expect(page.locator('.service-card')).toHaveCount(1);
+    await expect(page.locator('.service-card')).toContainText('Scarf-to-garment project');
+    await expect(page.locator('#catalog-unsure, [data-idea], #catalog-idea-dialog')).toHaveCount(0);
+    await nav(page, 'fitting').click();
     await expect(customers.locator('option').filter({ hasText: /@example\.com/ })).toHaveCount(10);
     for (const [index, name] of customerNames.entries()) {
       await customers.selectOption({ label: `${name} · ${customerEmail(index + 1)}` });

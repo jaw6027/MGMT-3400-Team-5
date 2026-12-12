@@ -33,6 +33,8 @@ Customers 1–5 have sample records across different stages of the studio workfl
 
 Choose **Employee sign in** and enter the shared demo password `staffmgmt3400`. The form asks for the password only. Open **Customer fitting** to select any of the ten customers and manage their fitting records. Customer and employee changes to those records are visible to both account views.
 
+Employees can preview alterations in **Design studio**, browse and filter **Services**, calculate and save **Service quotes**, and use the **Referrals** tracker. Review customer requests and contact details through the customer selector in **Customer fitting**.
+
 ### Important Offline Limitation
 
 These classroom accounts use simulated sign-in and browser-local storage. Use fictional details. Each browser profile on each computer keeps its own data. Reopen the HTML from the same location in the same browser profile to resume work, and allow local file storage. Clearing browser storage removes saved changes. Earlier guest-demo records remain in their original storage, separate from the offline accounts.
@@ -50,7 +52,7 @@ npm ci
 npm run dev
 ```
 
-Open the local address printed by Vite. Customers choose **Create customer account** and use their own email and password to sign in. Each customer can access their own profile, requests, appointments, measurements, orders, and wardrobe across browsers. Employees choose **Employee sign in** and use the shared password. They can select registered customers in **Customer fitting** and manage studio quotes.
+Open the local address printed by Vite. Customers choose **Create customer account** and use their own email and password to sign in. Each customer can access their own profile, requests, appointments, measurements, orders, and wardrobe across browsers. Employees choose **Employee sign in** and use the shared password. They can select registered customers in **Customer fitting**, browse **Design studio** and **Services**, and manage **Service quotes**. **Referrals** opens the standalone browser-local tracker in a new tab.
 
 Set `CND_EMPLOYEE_PASSWORD` to a shared password of at least 12 characters in `.env.local` or the server environment, then restart the app. Customer accounts work while the employee password is unset.
 
@@ -155,7 +157,7 @@ Mouse/pen/touch dragging uses Pointer Events and pointer capture rather than nat
 
 The tracker records retailer referrals, tracks lead status through completed paid work, and compares retailer referral costs. In the one-click offline demo, use **Employee sign in** and open **Referrals**. A standalone version is also included under `public/referral-tracker/`.
 
-- Run the main project with `npm run dev`, then open `http://localhost:5173/referral-tracker/`.
+- Run the main project with `npm run dev`, then open `http://localhost:5173/referral-tracker/index.html`.
 - The static files in `public/referral-tracker/` are copied into `docs/referral-tracker/` by the Pages build. Once GitHub Pages is enabled for `main` and `/docs`, the tracker is available at `https://jaw6027.github.io/MGMT-3400-Team-5/referral-tracker/`.
 - Referral data stays in that browser’s local storage under its own key; it does not sync with teammates or devices. Use fictional details. The contact field is disabled until the user confirms the customer agreed to be contacted; this remains a classroom reminder, not verified legal consent.
 - Run its data tests from the repository root with `node --test tests/referral-tracker/core.test.cjs`.

@@ -76,6 +76,7 @@ test('customer accounts persist their own fitting records and employees manage b
     await expect(page.locator('#fit-mode')).toHaveCount(0);
     await expect(page.locator('#fit-customer-select')).toBeHidden();
     await expect(page.getByRole('button', { name: 'Service quotes', exact: true })).toBeHidden();
+    await expect(page.getByRole('link', { name: 'Referrals', exact: true })).toBeHidden();
     await page.locator('#fit-description').fill(appointmentDescription);
     await page.getByRole('button', { name: 'Book appointment', exact: true }).click();
     await expect(page.locator('#fit-body')).toContainText(appointmentDescription);
@@ -152,6 +153,33 @@ test('customer accounts persist their own fitting records and employees manage b
     await otherPage.getByRole('button', { name: 'Employee sign in', exact: true }).click();
     await otherPage.getByLabel('Shared password', { exact: true }).fill(process.env.CND_ACCOUNT_TEST_PASSWORD);
     await otherPage.getByRole('button', { name: 'Sign in', exact: true }).click();
+    const employeeNav = otherPage.getByRole('navigation', { name: 'Main navigation' });
+    await expect(employeeNav.locator('[data-page="requests"]')).toBeHidden();
+    await expect(employeeNav.locator('[data-page="wardrobe"]')).toBeHidden();
+    await employeeNav.getByRole('button', { name: 'Design studio', exact: true }).click();
+    await otherPage.getByRole('button', { name: 'Keep original', exact: true }).click();
+    await expect(otherPage.locator('.after')).toHaveClass(/original/);
+    await otherPage.getByRole('button', { name: 'Proposed look', exact: true }).click();
+    await expect(otherPage.locator('.before')).toBeHidden();
+    await expect(otherPage.locator('#request-fitting')).toBeHidden();
+    await expect(otherPage.locator('#measurements-link')).toBeHidden();
+    await expect(otherPage.locator('#notes')).toBeHidden();
+    await expect(otherPage.getByRole('button', { name: /Open my wardrobe/ })).toBeHidden();
+    await employeeNav.getByRole('button', { name: 'Services', exact: true }).click();
+    await expect(otherPage.locator('.service-card')).toHaveCount(48);
+    await otherPage.getByRole('button', { name: 'Reimagine a thrift find', exact: true }).click();
+    await otherPage.getByLabel('Find a service or an idea').fill('scarf');
+    await expect(otherPage.locator('.service-card')).toHaveCount(1);
+    await expect(otherPage.locator('.service-card')).toContainText('Scarf-to-garment project');
+    await expect(otherPage.locator('#catalog-unsure, [data-idea], #catalog-idea-dialog')).toHaveCount(0);
+
+    const [referrals] = await Promise.all([
+      otherPage.waitForEvent('popup'),
+      employeeNav.getByRole('link', { name: 'Referrals', exact: true }).click(),
+    ]);
+    await expect(referrals).toHaveURL(url => url.pathname === '/referral-tracker/index.html');
+    await expect(referrals.getByRole('heading', { name: 'Every connection starts somewhere.' })).toBeVisible();
+    await referrals.close();
     await otherPage.getByRole('button', { name: 'Customer fitting', exact: true }).click();
     await expect(otherPage.locator('#fit-mode')).toHaveCount(0);
     const customers = otherPage.locator('#fit-customer-select');

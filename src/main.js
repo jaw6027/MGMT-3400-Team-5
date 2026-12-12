@@ -17,6 +17,8 @@ const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(k
 const account = currentAccount();
 const employee = account?.user.role === 'employee';
 const offline = account?.offline === true;
+const employeePages = ['design', 'catalog', 'quotes', 'fitting'];
+if (offline) employeePages.push('referrals');
 let profile = account ? account.getStudio().profile : {name:'Jamie Lee',email:'jamie@example.com',phone:'', ...read('cnd-profile', {})};
 let requests = account ? account.getStudio().requests : read('cnd-requests', []);
 if (!Array.isArray(requests)) requests = [];
@@ -31,8 +33,8 @@ let toastTimer;
 function toast(message) { $('#toast').textContent = message; $('#toast').style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').style.display = 'none', 4000); }
 function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { toast('Browser storage is full or unavailable. Your changes were not saved.'); return false; } }
 function page(name) {
-  if (employee && !['fitting','quotes'].includes(name) && !(offline && name === 'referrals')) name = 'fitting';
-  if (account && !employee && name === 'quotes') name = 'fitting';
+  if (employee && !employeePages.includes(name)) name = 'fitting';
+  if (account && !employee && ['quotes', 'referrals'].includes(name)) name = 'fitting';
   for (const section of $$('main > section')) section.hidden = section.id !== `${name}-page`;
   $$('.nav-link').forEach(button => button.classList.toggle('active', button.dataset.page === name));
   if (name === 'requests') renderRequests();
@@ -70,6 +72,7 @@ function requestSummary(request) {
   return `<div class="summary"><strong>${escape(request.customer.name)}</strong> · ${escape(request.customer.email)}<br>Terracotta midi skirt · ${escape(request.change)}<br>${escape(request.notes || 'No additional notes.')}<br><br>Price & timing: to be confirmed at a fitting.<br>Measurements are managed with permission in Customer fitting, not copied into this request.<br>Preview: prepared AI illustration, not a fit guarantee.</div>`;
 }
 function reviewRequest(request, {edit, saved} = {}) {
+  if (employee) return;
   const isCatalog = request.kind === 'catalog';
   const dialog = $('#request-dialog');
   const heading = isCatalog ? 'Review your service request' : 'Review your fitting request.';
@@ -395,13 +398,19 @@ fitting = initializeFitting({
   getProfile:()=>profile,setProfile:value=>{profile=value;updateProfileLabel();},
   getRequests:()=>requests,setRequests:value=>{requests=value;},getQuotes:()=>serviceQuotes?.getQuotes() ?? [],
 });
+initializeCatalog({
+  reviewRequest: employee ? undefined : reviewRequest,
+  getProfile: customerContact,
+  connected: Boolean(account),
+});
 if (employee) {
-  $$('nav [data-page="design"], nav [data-page="requests"], nav [data-page="wardrobe"]').forEach(button => { button.hidden = true; });
-  page('fitting');
+  $$('nav [data-page="requests"], nav [data-page="wardrobe"]').forEach(button => { button.hidden = true; });
+  const customerDesignControls = 'label[for="notes"], #notes, #notes + .field-note, #measurements-link, #request-fitting, .no-payment, .quick-links';
+  $$(customerDesignControls, $('#design-page')).forEach(control => { control.hidden = true; });
+  page(location.hash === '#services' ? 'catalog' : 'fitting');
 } else {
   updateCount();
   if (!account) initializeWardrobe();
-  initializeCatalog({reviewRequest,getProfile:customerContact,connected:Boolean(account)});
   if (location.hash === '#services') page('catalog');
   updateProfileLabel();
   if (account) {

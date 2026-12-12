@@ -40,12 +40,42 @@ export function downloadCatalogRequest(request, connected = false) {
 export function initializeCatalog({reviewRequest, getProfile, connected = false}) {
   document.querySelector('nav').insertAdjacentHTML('afterbegin','<button class="nav-link" data-page="catalog">Services</button>');
   document.querySelector('main').insertAdjacentHTML('afterbegin',`<section id="catalog-page" hidden>
-    <div class="catalog-hero"><div><p class="eyebrow">CRAFTNDETAIL SERVICE CATALOG</p><h1>Love the piece.<br><em>Imagine the possibilities.</em></h1><p>A thrift-store find. A well-loved favorite. An idea you can’t stop thinking about. Explore ways to make it yours.</p><button class="primary catalog-start" id="catalog-unsure">Describe my own idea <span aria-hidden="true">→</span></button></div><aside class="catalog-note"><span class="eyebrow">FROM FOUND TO FAVORITE</span><h2>“I love this piece—<br>here’s what it could become.”</h2><p>Start with the change you have in mind. We’ll help you put the details into words.</p><p class="field-note">Potential services · Every garment needs review before feasibility, price, or timing can be confirmed.</p></aside></div>
+    <div class="catalog-hero"><div><p class="eyebrow">CRAFTNDETAIL SERVICE CATALOG</p><h1>Love the piece.<br><em>Imagine the possibilities.</em></h1><p>A thrift-store find. A well-loved favorite. An idea you can’t stop thinking about. Explore ways to make it yours.</p>${reviewRequest ? '<button class="primary catalog-start" id="catalog-unsure">Describe my own idea <span aria-hidden="true">→</span></button>' : ''}</div><aside class="catalog-note"><span class="eyebrow">FROM FOUND TO FAVORITE</span><h2>“I love this piece—<br>here’s what it could become.”</h2>${reviewRequest ? '<p>Start with the change you have in mind. We’ll help you put the details into words.</p>' : ''}<p class="field-note">Potential services · Every garment needs review before feasibility, price, or timing can be confirmed.</p></aside></div>
     <div class="catalog-controls"><label for="catalog-search">Find a service or an idea</label><input type="search" id="catalog-search" maxlength="120" placeholder="Try denim, pockets, vintage, or a shorter hem…"/><div class="catalog-filters" role="group" aria-label="Filter services by category"><button class="filter-btn selected" data-category="all" aria-pressed="true">All services</button>${serviceGroups.map(g=>`<button class="filter-btn" data-category="${g.id}" aria-pressed="false">${safe(g.name)}</button>`).join('')}</div><div class="catalog-results-bar"><p id="catalog-count" role="status" aria-live="polite"></p><button class="text-button" id="catalog-reset">Clear filters</button></div></div>
     <div id="catalog-results"></div>
-    <div class="quick-links"><button class="secondary" data-page="design">See the skirt example →</button><p>Explore a prepared before-and-after concept, or describe a different project from the catalog.</p></div>
+    <div class="quick-links"><button class="secondary" data-page="design">See the skirt example →</button><p>Explore a prepared before-and-after concept${reviewRequest ? ', or describe a different project from the catalog' : ''}.</p></div>
   </section>`);
   document.querySelector('#design-page .quick-links').insertAdjacentHTML('beforebegin','<div class="catalog-design-link"><button class="secondary" data-page="catalog">Browse all 48 services →</button></div>');
+  const search = document.querySelector('#catalog-search');
+  const results = document.querySelector('#catalog-results');
+  let category = 'all';
+
+  function render() {
+    const query = search.value.trim();
+    const terms = searchWords(query);
+    const matches = services.filter(service => {
+      if (category !== 'all' && service.category !== category) return false;
+      const searchable = searchWords([service.name, service.need, service.options, service.review, service.categoryName].join(' ')).join(' ');
+      return terms.every(term => searchable.includes(term));
+    });
+    document.querySelector('#catalog-count').textContent = `${matches.length} of ${services.length} services${terms.length ? ` matching “${query}”` : ''}`;
+    results.innerHTML = matches.length ? serviceGroups.map(g=>{
+      const groupMatches = matches.filter(s=>s.category===g.id);
+      return groupMatches.length ? `<section class="catalog-group" aria-labelledby="catalog-${g.id}"><div class="catalog-group-heading"><h2 id="catalog-${g.id}">${safe(g.name)}</h2><p>${safe(g.description)}</p></div><div class="catalog-grid">${groupMatches.map(s=>`<article class="panel service-card"><p class="service-need">“${safe(s.need)}”</p><h3>${safe(s.name)}</h3><p>${safe(s.options)}.</p><details><summary>What to consider</summary><p>${safe(s.review)}</p></details>${reviewRequest ? `<button class="secondary" data-idea="${s.id}" aria-label="Describe my idea: ${safe(s.name)}">Describe my idea <span aria-hidden="true">→</span></button>` : ''}</article>`).join('')}</div></section>` : '';
+    }).join('') : reviewRequest
+      ? '<div class="empty-state"><h2>Your idea can still start here.</h2><p>No services match these filters. Try fewer words, clear the filters, or describe your own idea.</p><button class="secondary" id="catalog-empty-idea">Describe my own idea</button></div>'
+      : '<div class="empty-state"><h2>No matching services</h2><p>Try fewer words or clear the filters.</p></div>';
+  }
+  search.addEventListener('input',render);
+  document.querySelector('.catalog-filters').addEventListener('click',event=>{
+    const button = event.target.closest('[data-category]'); if (!button) return;
+    category = button.dataset.category;
+    document.querySelectorAll('[data-category]').forEach(b=>{b.classList.toggle('selected',b===button);b.setAttribute('aria-pressed',String(b===button));});render();
+  });
+  document.querySelector('#catalog-reset').addEventListener('click',()=>{search.value='';document.querySelector('[data-category="all"]').click();search.focus();});
+  render();
+  if (!reviewRequest) return;
+
   document.body.insertAdjacentHTML('beforeend',`<dialog id="catalog-idea-dialog" aria-labelledby="catalog-idea-title"><form id="catalog-idea-form">
     <button class="close" type="button" data-close aria-label="Close service idea">×</button><h2 id="catalog-idea-title">Describe your idea</h2>
     <p id="idea-selected-service" hidden></p>
@@ -63,29 +93,12 @@ export function initializeCatalog({reviewRequest, getProfile, connected = false}
     </details><button class="primary" type="submit">Review my idea <span aria-hidden="true">→</span></button>
   </form></dialog>`);
 
-  const search = document.querySelector('#catalog-search');
-  const results = document.querySelector('#catalog-results');
   const dialog = document.querySelector('#catalog-idea-dialog');
   const form = document.querySelector('#catalog-idea-form');
   const selection = document.querySelector('#idea-service');
   const details = form.querySelector('.idea-details');
   const selectedService = form.querySelector('#idea-selected-service');
-  let category = 'all';
 
-  function render() {
-    const query = search.value.trim();
-    const terms = searchWords(query);
-    const matches = services.filter(service => {
-      if (category !== 'all' && service.category !== category) return false;
-      const searchable = searchWords([service.name, service.need, service.options, service.review, service.categoryName].join(' ')).join(' ');
-      return terms.every(term => searchable.includes(term));
-    });
-    document.querySelector('#catalog-count').textContent = `${matches.length} of ${services.length} services${terms.length ? ` matching “${query}”` : ''}`;
-    results.innerHTML = matches.length ? serviceGroups.map(g=>{
-      const groupMatches = matches.filter(s=>s.category===g.id);
-      return groupMatches.length ? `<section class="catalog-group" aria-labelledby="catalog-${g.id}"><div class="catalog-group-heading"><h2 id="catalog-${g.id}">${safe(g.name)}</h2><p>${safe(g.description)}</p></div><div class="catalog-grid">${groupMatches.map(s=>`<article class="panel service-card"><p class="service-need">“${safe(s.need)}”</p><h3>${safe(s.name)}</h3><p>${safe(s.options)}.</p><details><summary>What to consider</summary><p>${safe(s.review)}</p></details><button class="secondary" data-idea="${s.id}" aria-label="Describe my idea: ${safe(s.name)}">Describe my idea <span aria-hidden="true">→</span></button></article>`).join('')}</div></section>` : '';
-    }).join('') : '<div class="empty-state"><h2>Your idea can still start here.</h2><p>No services match these filters. Try fewer words, clear the filters, or describe your own idea.</p><button class="secondary" id="catalog-empty-idea">Describe my own idea</button></div>';
-  }
   function refreshServiceNote() {
     const service = services.find(s=>s.id===selection.value);
     selectedService.hidden = !service;
@@ -97,13 +110,6 @@ export function initializeCatalog({reviewRequest, getProfile, connected = false}
     refreshServiceNote();
     dialog.showModal();
   }
-  search.addEventListener('input',render);
-  document.querySelector('.catalog-filters').addEventListener('click',event=>{
-    const button = event.target.closest('[data-category]'); if (!button) return;
-    category = button.dataset.category;
-    document.querySelectorAll('[data-category]').forEach(b=>{b.classList.toggle('selected',b===button);b.setAttribute('aria-pressed',String(b===button));});render();
-  });
-  document.querySelector('#catalog-reset').addEventListener('click',()=>{search.value='';document.querySelector('[data-category="all"]').click();search.focus();});
   document.querySelector('#catalog-unsure').addEventListener('click',()=>openIdea(''));
   results.addEventListener('click',event=>{const button=event.target.closest('[data-idea]');if(button)openIdea(button.dataset.idea);if(event.target.closest('#catalog-empty-idea'))openIdea('');});
   selection.addEventListener('change',refreshServiceNote);
@@ -123,5 +129,4 @@ export function initializeCatalog({reviewRequest, getProfile, connected = false}
       },
     });
   });
-  render();
 }
