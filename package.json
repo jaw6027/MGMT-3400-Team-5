@@ -13,11 +13,13 @@
     "test:accounts": "playwright test --config playwright.accounts.config.js",
     "build:pages": "vite build --mode demo --base=./ --outDir docs",
     "export:demo": "node scripts/export-demo.mjs",
+    "export:account-preview": "node scripts/export-account-preview.mjs",
     "postbuild:pages": "node -e \"require('node:fs').writeFileSync('docs/.nojekyll','')\"",
     "package:demo": "npm run export:demo && python3 scripts/package-demo.py"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
+    "esbuild": "0.28.2",
     "vite": "^7.2.2"
   }
 }
