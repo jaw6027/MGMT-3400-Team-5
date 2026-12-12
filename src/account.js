@@ -1,6 +1,5 @@
 let account = null;
 const lookup = id => document.getElementById(id);
-const sessionChannel = typeof BroadcastChannel === 'function' ? new BroadcastChannel('craftndetail-session') : null;
 
 export function currentAccount() {
   return account;
@@ -23,16 +22,10 @@ async function api(path, { method = 'GET', body, token } = {}) {
   return result;
 }
 
-function reloadForSessionChange(broadcast = false) {
-  document.querySelector('main').hidden = true;
-  document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
-  if (broadcast) sessionChannel?.postMessage('changed');
-  location.reload();
-}
-
-function mountSignIn() {
+function mountSignIn(request, reloadForSessionChange, offline) {
   const form = lookup('account-form');
   const buttons = [...document.querySelectorAll('[data-account-mode]')];
+  const layout = lookup('account-layout');
   const heading = lookup('account-heading');
   const submit = lookup('account-submit');
   const error = lookup('account-error');
@@ -41,9 +34,11 @@ function mountSignIn() {
   const password = lookup('account-password');
   const headings = { login: 'Customer sign in', register: 'Create customer account', 'employee-login': 'Employee sign in' };
   let mode = 'login';
+  layout.dataset.accountActiveMode = mode;
 
   for (const button of buttons) button.addEventListener('click', () => {
     mode = button.dataset.accountMode;
+    layout.dataset.accountActiveMode = mode;
     const registering = mode === 'register';
     const employee = mode === 'employee-login';
     heading.textContent = headings[mode];
@@ -57,7 +52,9 @@ function mountSignIn() {
     lookup('account-password-label').textContent = employee ? 'Shared password' : 'Password';
     lookup('account-password-note').hidden = !registering;
     submit.textContent = registering ? 'Create account' : 'Sign in';
-    for (const option of buttons) option.hidden = option.dataset.accountMode === mode;
+    for (const option of buttons) {
+      option.hidden = option.dataset.accountMode === mode || (offline && option.dataset.accountMode === 'register');
+    }
     error.textContent = '';
     heading.focus();
   });
@@ -68,7 +65,7 @@ function mountSignIn() {
     buttons.forEach(button => { button.disabled = true; });
     error.textContent = '';
     try {
-      await api(mode, { method: 'POST', body: Object.fromEntries(new FormData(form)) });
+      await request(mode, { method: 'POST', body: Object.fromEntries(new FormData(form)) });
       reloadForSessionChange(true);
     } catch (failure) {
       error.textContent = failure.message;
@@ -76,8 +73,9 @@ function mountSignIn() {
       buttons.forEach(button => { button.disabled = false; });
     }
   });
+  if (offline) document.querySelector('[data-account-mode="register"]').hidden = true;
   lookup('account-loading').hidden = true;
-  lookup('account-layout').hidden = false;
+  layout.hidden = false;
 }
 
 export function showAccountStartupError(error) {
@@ -86,23 +84,32 @@ export function showAccountStartupError(error) {
   lookup('account-layout').hidden = true;
 }
 
-export async function initializeAccount() {
-  const { user, token } = await api('session');
+export async function initializeAccount({ request = api, offline = false } = {}) {
+  const sessionChannel = !offline && typeof BroadcastChannel === 'function' ? new BroadcastChannel('craftndetail-session') : null;
+
+  function reloadForSessionChange(broadcast = false) {
+    document.querySelector('main').hidden = true;
+    document.querySelectorAll('dialog[open]').forEach(dialog => dialog.close());
+    if (broadcast) sessionChannel?.postMessage('changed');
+    location.reload();
+  }
+
+  const { user, token } = await request('session');
   if (sessionChannel) sessionChannel.onmessage = () => reloadForSessionChange();
   window.addEventListener('pageshow', event => { if (event.persisted) reloadForSessionChange(); });
   if (!user) {
-    mountSignIn();
+    mountSignIn(request, reloadForSessionChange, offline);
     return null;
   }
 
   async function verifySession() {
-    const session = await api('session');
+    const session = await request('session');
     if (session.token !== token) reloadForSessionChange();
   }
 
   async function privateApi(path, options) {
     try {
-      return await api(path, { ...options, token });
+      return await request(path, { ...options, token });
     } catch (error) {
       if (error.status === 401) reloadForSessionChange();
       if (error.status === 403) await verifySession().catch(() => {});
@@ -123,6 +130,7 @@ export async function initializeAccount() {
 
   account = {
     user,
+    offline,
     getStudio: () => studio,
     refresh: () => updateStudio('studio'),
     fitting: (action, data, customerId) => updateStudio('fitting', { method: 'POST', body: { action, data, customerId } }),

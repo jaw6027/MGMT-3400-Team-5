@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { services } from '../src/catalog-data.js';
 
 export function fail(status, message) {
@@ -38,7 +37,7 @@ const catalogFields = {
 export function buildRequest(input, customer) {
   object(input);
   const record = {
-    id: randomUUID(),
+    id: crypto.randomUUID(),
     createdAt: new Date().toISOString(),
     customerId: customer.id,
     customer: {

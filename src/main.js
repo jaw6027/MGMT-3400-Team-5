@@ -16,6 +16,7 @@ const escape = (value) => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&a
 const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const account = currentAccount();
 const employee = account?.user.role === 'employee';
+const offline = account?.offline === true;
 let profile = account ? account.getStudio().profile : {name:'Jamie Lee',email:'jamie@example.com',phone:'', ...read('cnd-profile', {})};
 let requests = account ? account.getStudio().requests : read('cnd-requests', []);
 if (!Array.isArray(requests)) requests = [];
@@ -30,7 +31,7 @@ let toastTimer;
 function toast(message) { $('#toast').textContent = message; $('#toast').style.display = 'block'; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('#toast').style.display = 'none', 4000); }
 function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { toast('Browser storage is full or unavailable. Your changes were not saved.'); return false; } }
 function page(name) {
-  if (employee && !['fitting','quotes'].includes(name)) name = 'fitting';
+  if (employee && !['fitting','quotes'].includes(name) && !(offline && name === 'referrals')) name = 'fitting';
   if (account && !employee && name === 'quotes') name = 'fitting';
   for (const section of $$('main > section')) section.hidden = section.id !== `${name}-page`;
   $$('.nav-link').forEach(button => button.classList.toggle('active', button.dataset.page === name));
@@ -136,7 +137,9 @@ async function storeRead(store) { await databaseReady; return new Promise((resol
 async function writeRecords(store, records, operation = 'put') {
   if (account) {
     const payload = store === 'items' && operation === 'put'
-      ? records.map(({id, name, category, activity, image}) => ({id, name, category, activity, image}))
+      ? records.map(({id, name, category, activity, image, sample}) => ({
+        id, name, category, activity, image: offline && sample ? undefined : image,
+      }))
       : records;
     await account.writeWardrobe(store, operation, payload);
     return;
@@ -161,9 +164,10 @@ async function initializeWardrobe() {
       await writeRecords('items',items); save('cnd-wardrobe-seeded',true);
     }
     // Refresh only built-in sample imagery; keep names, tags, uploads and saved looks.
-    const refreshed = items.filter(item => samplePhotos[item.id]).map(item => ({...item,image:samplePhotos[item.id]}));
+    const refreshed = items.filter(item => (!account || (offline && item.sample)) && Object.hasOwn(samplePhotos, item.id))
+      .map(item => ({...item,image:samplePhotos[item.id]}));
     if (refreshed.length) {
-      await writeRecords('items',refreshed);
+      if (!account) await writeRecords('items',refreshed);
       items = items.map(item => refreshed.find(updated => updated.id === item.id) || item);
     }
     items = await Promise.all(items.map(async item => ({...item,displayImage:await trimTransparent(item.image)})));
@@ -405,14 +409,16 @@ if (employee) {
     $('#notes').value = '';
     $('#requests-page .intro p:not(.eyebrow)').textContent = 'Review your requests and schedule a fitting.';
     $('#clear-requests').textContent = 'Clear saved requests';
-    $('#wardrobe-page .upload-note').textContent = 'Drag a clothing photo onto the mannequin, or use “Add to outfit.” Your wardrobe and saved looks are private to your account.';
-    $('#garment-dialog .field-note').textContent = 'JPEG, PNG or WebP · Up to 12 photos per upload · 8 MB each. Images are resized before upload.';
+    $('#wardrobe-page .upload-note').textContent = offline
+      ? 'Drag a clothing photo onto the mannequin, or use “Add to outfit.” Your wardrobe and saved looks stay in this browser under your demo account.'
+      : 'Drag a clothing photo onto the mannequin, or use “Add to outfit.” Your wardrobe and saved looks are private to your account.';
+    if (!offline) $('#garment-dialog .field-note').textContent = 'JPEG, PNG or WebP · Up to 12 photos per upload · 8 MB each. Images are resized before upload.';
   } else {
     $('#measurements-link small').textContent = 'Review Jamie’s sample profile';
   }
 }
 $('#account-screen').hidden = true;
-$('#demo-notice').hidden = $('#demo-footer').hidden = Boolean(account);
+$('#demo-notice').hidden = $('#demo-footer').hidden = Boolean(account) && !offline;
 $('#open-profile').hidden = employee;
 $('#sign-out').hidden = !account;
 $('nav').hidden = $('main').hidden = false;

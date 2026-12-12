@@ -1,7 +1,14 @@
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const C=require('../../public/referral-tracker/core.js');
+const {readFileSync}=require('node:fs');
+const {compileFunction}=require('node:vm');
+
+// The browser loads this as a classic script while the repository uses ES modules.
+const filename=require.resolve('../../public/referral-tracker/core.js');
+const core={exports:{}};
+compileFunction(readFileSync(filename,'utf8'),['module'],{filename})(core);
+const C=core.exports;
 
 test('demo records are valid, fictional, consent-confirmed, and cover all statuses',()=>{
   const state=C.createDemo();

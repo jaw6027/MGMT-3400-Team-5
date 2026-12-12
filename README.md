@@ -2,7 +2,46 @@
 
 CraftNDetail is a tailoring and clothing studio app for Bakersfield, California. It includes a service catalog, fitting appointments, measurement records, and a personal wardrobe. An offline build is available for class presentations.
 
-## Run the account app
+## One-Click Offline Demo
+
+Use the offline demo to walk through the customer and employee workflows with fictional accounts. Download [CraftNDetail-demo.zip from GitHub](https://github.com/jaw6027/MGMT-3400-Team-5/raw/refs/heads/main/downloads/CraftNDetail-demo.zip).
+
+1. Extract the ZIP to a folder on your computer.
+2. Double-click `CraftNDetail-demo.html` in the extracted folder to open it in a desktop browser.
+3. Choose **Customer sign in** or **Employee sign in**. Demo credentials are listed on the sign-in screen and below. Choose **Sign out** to switch accounts.
+
+The finished demo works without an installation, Node.js, npm, a terminal, an internet connection, or a server. Open the extracted file directly in your browser. The ZIP also includes a short sign-in guide.
+
+### Demo Customer Accounts
+
+Customers 1–5 have sample records across different stages of the studio workflow. Customers 6–10 start with a basic profile and an empty set of business records so you can try the new-customer experience.
+
+| Customer | Fictional name | Email | Password | Starting records |
+| --- | --- | --- | --- | --- |
+| 1 | Avery Threadwell | `customer1@example.com` | `customer@1` | Alteration in progress |
+| 2 | Rowan Stitchley | `customer2@example.com` | `customer@2` | Upcoming blazer fitting |
+| 3 | Mira Cottonbrook | `customer3@example.com` | `customer@3` | Dress ready for check-up |
+| 4 | Ellis Seamford | `customer4@example.com` | `customer@4` | Jacket repair completed and picked up |
+| 5 | Nina Hemsworth | `customer5@example.com` | `customer@5` | Skirt proposal awaiting agreement |
+| 6 | Luca Linenvale | `customer6@example.com` | `customer@6` | Profile only |
+| 7 | Sloane Thimbleton | `customer7@example.com` | `customer@7` | Profile only |
+| 8 | Tessa Bobbinwood | `customer8@example.com` | `customer@8` | Profile only |
+| 9 | Theo Weftley | `customer9@example.com` | `customer@9` | Profile only |
+| 10 | Ivy Spooler | `customer10@example.com` | `customer@10` | Profile only |
+
+### Staff Login
+
+Choose **Employee sign in** and enter the shared demo password `staffmgmt3400`. The form asks for the password only. Open **Customer fitting** to select any of the ten customers and manage their fitting records. Customer and employee changes to those records are visible to both account views.
+
+### Important Offline Limitation
+
+These classroom accounts use simulated sign-in and browser-local storage. Use fictional details. Each browser profile on each computer keeps its own data. Reopen the HTML from the same location in the same browser profile to resume work, and allow local file storage. Clearing browser storage removes saved changes. Earlier guest-demo records remain in their original storage, separate from the offline accounts.
+
+For real account authentication and the SQLite database, use the full server version below.
+
+To regenerate the download after source changes, run `npm run package:demo` with Node.js and Python 3 installed. This updates `downloads/CraftNDetail-demo.zip`. To build only the HTML file, run `npm run export:demo` and open `exports/CraftNDetail-demo.html`. Download an updated ZIP when you need a newer build.
+
+## Full/Server Version
 
 Use Node.js 24 and npm.
 
@@ -17,7 +56,7 @@ Set `CND_EMPLOYEE_PASSWORD` to a shared password of at least 12 characters in `.
 
 For hosting, run `npm run build` and `npm start` on a Node server behind HTTPS. Set `CND_ORIGIN` to the public origin (for example, `https://studio.example.com`) and `CND_SECURE_COOKIES=1`. The server listens on `127.0.0.1:4173` by default. Use `CND_HOST` and `CND_PORT` to match your hosting environment.
 
-The server stores accounts and records in SQLite at `.data/craftndetail.sqlite`. Set `CND_DATABASE` to a location on persistent storage for hosting. Use a private directory outside the build and public directories. The offline demo keeps its existing browser records. New accounts start with empty records.
+The server stores accounts and records in SQLite at `.data/craftndetail.sqlite`. Set `CND_DATABASE` to a location on persistent storage for hosting. Use a private directory outside the build and public directories. New server accounts start with empty records.
 
 ## Service catalog (Priority 1 — Oshea)
 
@@ -27,15 +66,13 @@ Choose **Describe my idea** on a card to preselect the service, or **Describe my
 
 After saving, choose **Download request summary** on the confirmation screen or in **My requests**. You can attach the text file to a message yourself. The file omits profile contact details and the fit and measurements field. Review any free text before sharing and use fictional details for the demo.
 
-Every garment requires assessment for availability, price, and timing. In the account app, employees can review saved requests in Customer fitting. The demo saves requests in the browser and lets customers share a copy manually.
+Every garment requires assessment for availability, price, and timing. In the server and offline account versions, employees can review saved requests in **Customer fitting**. Offline requests are stored in the browser and customers can share a copy manually.
 
 Catalog content is in `src/catalog-data.js` and the service request flow is in `src/catalog.js`. Validate with the browser suite and regenerate the Pages site and committed demo ZIP after catalog changes.
 
-## Open the classroom demo
+## GitHub Pages guest demo
 
-If a chat file preview says **Couldn't load this file**, download the [offline demo ZIP from GitHub](https://github.com/jaw6027/MGMT-3400-Team-5/raw/refs/heads/main/downloads/CraftNDetail-demo.zip) instead. Extract the ZIP, then open `CraftNDetail-demo.html` with a desktop web browser. Do not open the HTML inside the ZIP or a document preview. The archive contains the self-contained app and a short instruction file; it does not require installation. Download a new ZIP for updates. To refresh this archive after source changes, run `npm run package:demo` (Node.js and Python 3 are needed only to build/package, not to view it).
-
-The repository includes a prebuilt static demo for GitHub Pages in `docs/`. A repository administrator can enable hosting once:
+The repository includes a prebuilt guest demo for GitHub Pages in `docs/`. For local development of this guest demo, run `npm run dev:demo`. To enable Pages hosting, a repository administrator can follow these steps.
 
 1. In GitHub, open **Settings → Pages**.
 2. Under **Build and deployment**, choose **Deploy from a branch**.
@@ -46,24 +83,23 @@ The expected address is `https://jaw6027.github.io/MGMT-3400-Team-5/`, but it is
 
 After UI changes, run `npm run build:pages` and commit the updated `docs/` alongside the source so Pages serves the latest version. `docs/` is generated output, not a separate application to edit. Relative asset paths support the repository URL.
 
-For a version that opens without hosting, run `npm run export:demo`. Download `exports/CraftNDetail-demo.html` and open it in Chrome, Edge, Firefox, or Safari. No installation or account is needed to view it. After an update, download a new copy: an existing downloaded file does not update automatically. Browser storage for downloaded files is browser-specific and separate from the hosted website. Use fictional data. Regenerate this file after UI changes; the export is intentionally not committed.
-
 ## Presentation walkthrough
 
-Run `npm run dev:demo` to use the following walkthrough locally.
+Open the offline HTML and sign in as Avery Threadwell (`customer1@example.com`), or open the Pages guest demo for a walkthrough using Jamie's sample profile.
 
 1. In **Design studio**, compare the terracotta skirt before and after shortening on neutral dressmaker mannequins. Switch between original and knee length, and side-by-side and proposed look.
-2. Open **Jamie's profile** to edit fictional contact details. Its measurements link opens **Customer fitting → Measurements**, with units, a home guide, and explicit storage permission. Measurements do not reshape the mannequin.
-3. Add alteration notes, review a fitting request, and save it. **My requests** shows the saved request. Nothing is sent or booked; prices and timing require a fitting.
-4. Open **My wardrobe**. Four realistic AI-generated sample product photos are included. Add several garment photos, select their type and activity, and edit items individually afterward.
+2. Open the profile button to edit fictional contact details. Its measurements link opens **Customer fitting → Measurements**, with units, a home guide, and explicit storage permission. Measurements do not reshape the mannequin.
+3. Add alteration notes, review a fitting request, and save it. **My requests** shows the saved request. To book a sample appointment, choose **Schedule a fitting for this request** and pick a time.
+4. Open **My wardrobe** to try the sample garment photos, upload more, select their type and activity, and edit items individually afterward.
 5. Filter by lounge, athletic, work, or everyday use. Drag garment photos onto the mannequin outfit board, or use the accessible **Add to outfit** buttons. A piece automatically goes into its top, bottom, or shoes slot; adding another of the same type replaces it. Name and save a look, or clear the current board without deleting saved outfits. Reload to demonstrate persistence.
+6. In the offline demo, sign out and use **Employee sign in** to review that customer's request in **Customer fitting**. Select another customer to see a different stage of the workflow.
 
 ## Classroom demo features
 
 - Working: browser navigation, original/proposed view selection, editable sample profile, saved demo requests, batch photo upload, wardrobe inventory edits/deletion, activity filtering, mouse/touch drag-and-drop mannequin outfit arrangement, outfit saving/loading/deletion, responsive layout.
 - Prepared AI sample: `public/images/skirt-comparison.png` is a generated before/after illustration inspired by the user's mannequin reference. Changing notes does not generate a new image. Original/short toggles select prepared imagery; no fabricated generation progress is displayed.
 - Wardrobe preview: the four built-in garments use prepared AI images of dressed mannequins, with separate previews for single garments and all four top/bottom combinations. This is not live AI generation or a calculated fit. Uploaded/custom combinations use transparent-margin trimming and adjustable size/height placement. Opaque backgrounds are preserved; background removal, physical garment draping and body-measurement simulation are not implemented. Placement settings are saved with each outfit.
-- Storage: measurements and requests use localStorage; garment images and outfits use IndexedDB. Data is specific to this browser/site and does not synchronize between customers, devices or teammates. Use fictional data only. Clearing browser site data deletes everything. This is customer wardrobe inventory, not a business stock or production management system.
+- Storage for offline accounts, including measurements, requests, garment photos, and outfits, uses IndexedDB. The Pages guest demo uses localStorage for studio records and IndexedDB for wardrobe data.
 - Future work: live AI generation through a server-side service, photo consent and retention controls, additional services, staff intake for phone/email/in-person requests, optional measurement-based mannequins. Never put AI service credentials in browser code.
 
 ## Service Quote Calculator V2 (Priority 3)
@@ -77,11 +113,11 @@ Open **Service quotes** to estimate an alteration or repair, record job costs, a
 
 Total cost includes materials, overhead, and time at the hourly labor rate. The suggested price divides estimated cost by one minus the target margin and rounds up to cents. **Use suggested price as fixed quote** copies that value explicitly. Profit is price minus cost, and margin is profit divided by price. A zero price has undefined margin. Include overhead and other applicable costs when recording the job.
 
-Employees save quotes and observations to the studio database. In the classroom demo, quote records stay in the browser under `cnd-service-quotes`.
+Employees save quotes and observations to SQLite in the server app and to browser storage in the offline demo. In the Pages guest demo, quote records use the `cnd-service-quotes` browser storage key.
 
 ## Customer fitting
 
-The **Customer fitting** section connects profiles, requests, and service quotes. It has Appointments, Measurements, and Orders and fit checks tabs. In the account app, customers see their own fitting records and employees select a registered customer to manage. Customers can book a final fitting when their order is ready for review. The classroom demo uses fictional customer and staff views and previews a reminder email.
+The **Customer fitting** section connects profiles, requests, and service quotes. It has Appointments, Measurements, and Orders and fit checks tabs. In the server and offline account versions, customers see their own fitting records and employees select a customer to manage. Customers can book a final fitting when their order is ready for review. Both classroom demos show a sample reminder email for orders ready for a fit check.
 
 - **Appointments:** book an initial, adjustment, or final fitting against the studio’s shared Tuesday–Saturday calendar in Pacific time. Availability is checked across customers. Rescheduling keeps the same appointment. Canceling an appointment leaves the clothing order active. Final checks require that customer's order to be ready for check up.
 - **Measurements:** use the existing customer identity, illustrated tape-placement guides, inches/centimeters (2.54 cm per inch), measurement date, and who measured. Neither storage-permission answer is preselected. Declined measurements stay with the current job and are removed on completion or cancellation, including structured legacy request copies; another active job's measurements and contact details remain. Staff must record permission too, and can manually check studio measurements. New requests copy contact details only, not body measurements. Old unconsented profile measurements are not automatically reused.
@@ -89,7 +125,7 @@ The **Customer fitting** section connects profiles, requests, and service quotes
 - **Fit checks and pickup:** completion is rejected by the persistence logic until all required checks pass, all fit problems are resolved, and customer fit approval is recorded. A new problem reopens work and clears approval; resolution does not supply approval. Pickup and its date are recorded separately, only after completion.
 - **Questions:** link questions to appointments or orders; staff reply and record next steps. A general question does not block completion. Staff can explicitly record a question about poor fit as a linked open fit problem.
 
-Linked requests remain available while needed for fitting history. In the classroom demo, workflow records use `cnd-fitting-v1`, and profile and request changes update the browser's `cnd-profile` and `cnd-requests` records. Existing sample requests retain their original customer associations.
+Linked requests remain available while needed for fitting history. In the Pages guest demo, workflow records use `cnd-fitting-v1`, and profile and request changes update the browser's `cnd-profile` and `cnd-requests` records. Existing sample requests retain their original customer associations.
 
 After changing this section, run `npm run build:pages` and `npm run package:demo` to refresh the checked-in Pages site and downloadable demo. `npm run export:demo` embeds the fitting module, styles, diagrams, and existing images into the single offline HTML file.
 
@@ -99,11 +135,13 @@ After changing this section, run `npm run build:pages` and `npm run package:demo
 npm run build
 npm test
 npm run test:accounts
+npm run build:pages
+npm run package:demo
 ```
 
 Browser tests use Playwright with `/usr/bin/chromium` in this cloud environment. Set `CHROMIUM_PATH` to a compatible local Chromium executable elsewhere. Tests cover preview choices, sample profile/request persistence, photo upload, wardrobe filters and editing, saved outfits and removal, phone layout, real Chromium touch input, cancellation, dressed preview selection, and saved placement controls. Quote tests additionally cover multiple pricing examples, fitting-time losses, zero costs/prices, invalid inputs, local draft persistence, approval requirements/reset, and navigation at phone, tablet and desktop widths.
 
-Customer fitting tests also exercise overlapping appointments, cross-customer restrictions, consent and measurement deletion across active jobs and reloads, unit conversion, quote agreement, invalid completion attempts, reopened fit problems, and separate pickup. Export tests check that the bundled HTML starts without module imports or external assets.
+Customer fitting tests also exercise overlapping appointments, cross-customer restrictions, consent and measurement deletion across active jobs and reloads, unit conversion, quote agreement, invalid completion attempts, reopened fit problems, and separate pickup. Export tests open the bundled HTML as a local file and check offline sign-in, record isolation, persistence, and operation without external assets.
 
 ## Team integration
 
@@ -115,7 +153,7 @@ Mouse/pen/touch dragging uses Pointer Events and pointer capture rather than nat
 
 ## Retailer Referral Tracker (Priority 2 — Zenden)
 
-The standalone tracker is included under `public/referral-tracker/`. It does not replace the existing CraftNDetail application. It records retailer referrals, tracks lead status through completed paid work, and compares retailer referral costs.
+The tracker records retailer referrals, tracks lead status through completed paid work, and compares retailer referral costs. In the one-click offline demo, use **Employee sign in** and open **Referrals**. A standalone version is also included under `public/referral-tracker/`.
 
 - Run the main project with `npm run dev`, then open `http://localhost:5173/referral-tracker/`.
 - The static files in `public/referral-tracker/` are copied into `docs/referral-tracker/` by the Pages build. Once GitHub Pages is enabled for `main` and `/docs`, the tracker is available at `https://jaw6027.github.io/MGMT-3400-Team-5/referral-tracker/`.

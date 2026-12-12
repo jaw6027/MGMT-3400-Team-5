@@ -1,0 +1,35 @@
+.offline-customer-logins {
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.offline-customer-logins summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 600;
+  width: fit-content;
+}
+
+.offline-customer-logins table {
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.offline-customer-logins :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+  padding: 8px 12px 8px 0;
+}
+
+.offline-customer-logins tbody th {
+  font-weight: 500;
+}
+
+.offline-employee-login,
+[data-account-active-mode="employee-login"] .offline-customer-logins {
+  display: none;
+}
+
+[data-account-active-mode="employee-login"] .offline-employee-login {
+  display: block;
+}
